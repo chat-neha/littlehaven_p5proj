@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.suo
+TestResults/
+# Runtime save data (retained server-side storage) - never commit player sessions.
+src/LittleHaven.Api/App_Data/

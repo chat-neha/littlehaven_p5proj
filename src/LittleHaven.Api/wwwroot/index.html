@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Little Haven: The Last Bloom</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="640" height="480"></canvas>
+
+    <div id="hud" class="hidden">
+      <div id="quest" class="panel small hidden"></div>
+      <div id="topright">
+        <div id="coins" class="panel small"></div>
+        <button id="btn-journal" class="icon-btn" title="Journal (J)">J</button>
+        <button id="btn-hint" class="icon-btn" title="Hint (H)">?</button>
+        <button id="btn-mute" class="icon-btn" title="Mute (M)">&#9834;</button>
+        <button id="btn-menu" class="icon-btn" title="Menu (Esc)">&#8801;</button>
+      </div>
+      <div id="prompt" class="hidden"></div>
+      <div id="inventory" class="panel small"></div>
+    </div>
+    <div id="toasts"></div>
+
+    <div id="caption" class="panel hidden"></div>
+    <button id="btn-skip" class="hidden">Skip intro &#9656;</button>
+
+    <div id="modal" class="hidden"><div id="modal-box" class="panel"></div></div>
+
+    <div id="dialogue" class="panel hidden">
+      <canvas id="portrait" width="12" height="16"></canvas>
+      <div class="dlg-body"><div id="dlg-name"></div><div id="dlg-text"></div><div class="dlg-more">&#9660; E / Space</div></div>
+    </div>
+
+    <div id="title" class="hidden">
+      <h1>Little Haven</h1>
+      <h2>The Last Bloom</h2>
+      <div id="title-buttons"></div>
+      <p class="title-foot">WASD move &middot; E interact &middot; Esc close &middot; H hint &middot; J journal &middot; M mute &middot; Z zoom</p>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

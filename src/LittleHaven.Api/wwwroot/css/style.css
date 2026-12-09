@@ -1,0 +1,84 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1c1612; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center;
+  font-family: "Lucida Console", Consolas, "Courier New", monospace; color: #3b2a1c; }
+#stage { position: relative; width: 640px; height: 480px; transform-origin: center center; flex: none; }
+#game { position: absolute; inset: 0; width: 640px; height: 480px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.hidden { display: none !important; }
+
+.panel { background: #f6ead0; border: 2px solid #3b2a1c; box-shadow: inset 0 0 0 2px #d9bf8e, 2px 2px 0 rgba(0,0,0,0.35); border-radius: 2px; }
+.panel.small { font-size: 7px; padding: 4px 6px; }
+button { font-family: inherit; font-size: 7px; color: #3b2a1c; background: #f2d38e; border: 2px solid #3b2a1c;
+  box-shadow: inset -1px -1px 0 #c9a45e, inset 1px 1px 0 #fff2c4; padding: 3px 6px; cursor: pointer; border-radius: 1px; }
+button:hover:not(:disabled) { background: #ffe2a2; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: #9fd07a; box-shadow: inset -1px -1px 0 #6a9a4a, inset 1px 1px 0 #d8f4b8; }
+
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#hud button, #hud .panel { pointer-events: auto; }
+#quest { position: absolute; top: 6px; left: 6px; width: 190px; line-height: 1.35; cursor: pointer; transition: opacity 0.3s; }
+#quest .qtoggle { float: right; font-size: 6px; color: #8a6a48; }
+#quest .qt { font-weight: bold; font-size: 7.5px; color: #6a3a1c; }
+#quest .qo { margin: 2px 0; }
+#quest ul { margin: 2px 0 0; padding: 0; list-style: none; }
+#quest li { font-size: 6.5px; color: #6a5a48; }
+#quest li.done { color: #4f8a3a; text-decoration: line-through; }
+#quest li.next { color: #3b2a1c; font-weight: bold; }
+#quest .side { border-top: 1px dashed #b89a6a; margin-top: 3px; padding-top: 2px; color: #8a4a6a; }
+#topright { position: absolute; top: 6px; right: 6px; display: flex; gap: 3px; align-items: center; }
+.icon-btn { width: 18px; height: 18px; padding: 0; font-size: 8px; }
+#coins { display: flex; align-items: center; gap: 3px; font-size: 8px; font-weight: bold; }
+#inventory { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; padding: 4px 5px; transition: opacity 0.3s; }
+#inventory.faded, #quest.faded { opacity: 0.25; }
+.inv { display: flex; align-items: center; gap: 2px; font-size: 7px; }
+.ico { width: 10px; height: 10px; image-rendering: pixelated; vertical-align: middle; }
+.inv.zero { opacity: 0.45; }
+#prompt { position: absolute; transform: translate(-50%, -100%); pointer-events: none; background: rgba(43,29,20,0.88); color: #fff3d0;
+  font-size: 7.5px; padding: 3px 7px; border-radius: 2px; white-space: nowrap; border: 1px solid #f2d38e; }
+#prompt b { color: #ffd77a; }
+
+#toasts { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 3px;
+  align-items: center; pointer-events: none; width: 330px; }
+.toast { background: rgba(246,234,208,0.96); border: 1px solid #3b2a1c; font-size: 6.8px; padding: 3px 6px; border-radius: 2px;
+  text-align: center; animation: toast-in 0.25s ease-out; max-width: 330px; }
+.toast.warn { background: #f6d8c8; border-color: #8a3a2a; color: #6a2a1a; }
+.toast.quest { background: #e4f0c8; border-color: #4f7a3a; color: #2f5a1f; font-weight: bold; }
+.toast.good { background: #fff1b8; border-color: #8a6a12; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+#caption { position: absolute; left: 40px; right: 40px; bottom: 20px; font-size: 8.5px; line-height: 1.5; padding: 8px 12px; }
+.cap-hint { margin-top: 4px; font-size: 6px; color: #8a6a48; text-align: right; }
+#btn-skip { position: absolute; top: 8px; right: 8px; }
+
+#modal { position: absolute; inset: 0; background: rgba(20,14,10,0.45); display: flex; align-items: center; justify-content: center; }
+#modal-box { min-width: 260px; max-width: 420px; max-height: 430px; overflow-y: auto; padding: 10px 12px; font-size: 7.5px; line-height: 1.45; }
+#modal-box h3 { margin: 0 0 6px; font-size: 10px; color: #6a3a1c; }
+#modal-box .row { display: flex; align-items: center; gap: 5px; margin: 4px 0; }
+#modal-box .row .grow { flex: 1; }
+#modal-box .actions { display: flex; gap: 5px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+#modal-box .note { color: #8a6a48; font-size: 6.5px; }
+#modal-box .ok { color: #3f7a2a; }
+#modal-box .bad { color: #a83a2a; }
+#modal-box .card { display: flex; gap: 7px; background: #fff6e0; border: 1px solid #c9a45e; padding: 5px; margin: 6px 0; }
+#modal-box .card canvas { width: 36px; height: 48px; image-rendering: pixelated; background: #e8d6b0; border: 1px solid #3b2a1c; flex: none; }
+#modal-box .journal-entry { border-bottom: 1px dotted #c9a45e; padding: 3px 0; }
+#modal-box .journal-entry b { color: #6a3a1c; }
+#modal-box kbd { background: #fff6e0; border: 1px solid #3b2a1c; padding: 0 2px; font-family: inherit; }
+.hearts { letter-spacing: 1px; color: #d04a6a; font-size: 9px; }
+
+#dialogue { position: absolute; left: 30px; right: 30px; bottom: 30px; display: flex; gap: 8px; padding: 8px; cursor: pointer; }
+#portrait { width: 48px; height: 64px; image-rendering: pixelated; background: #e8d6b0; border: 2px solid #3b2a1c; flex: none; }
+.dlg-body { flex: 1; display: flex; flex-direction: column; }
+#dlg-name { font-weight: bold; color: #6a3a1c; font-size: 8.5px; margin-bottom: 3px; }
+#dlg-text { font-size: 8px; line-height: 1.5; flex: 1; }
+.dlg-more { font-size: 6px; color: #8a6a48; text-align: right; }
+
+#title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(30,20,14,0.35), rgba(20,14,10,0.75)); color: #fff3d0; text-align: center; }
+#title h1 { font-size: 34px; margin: 0; letter-spacing: 2px; color: #ffd77a; text-shadow: 3px 3px 0 #3b2a1c, -1px -1px 0 #3b2a1c; }
+#title h2 { font-size: 14px; margin: 4px 0 18px; color: #f4a6c0; text-shadow: 2px 2px 0 #3b2a1c; }
+#title-buttons { display: flex; flex-direction: column; gap: 6px; min-width: 170px; }
+#title-buttons button { font-size: 9px; padding: 6px 10px; }
+#title .title-sub { font-size: 7px; color: #e8d6b0; margin-top: 4px; }
+.title-foot { position: absolute; bottom: 14px; font-size: 7px; color: #d8c8a8; }
+.end-title { font-size: 30px; color: #ffd77a; text-shadow: 3px 3px 0 #3b2a1c; margin: 6px 0; text-align: center; }

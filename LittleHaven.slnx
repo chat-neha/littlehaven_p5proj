@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LittleHaven.Api/LittleHaven.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LittleHaven.Tests/LittleHaven.Tests.csproj" />
+  </Folder>
+</Solution>
