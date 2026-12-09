@@ -201,7 +201,9 @@ public sealed partial class GameEngine(IOptions<GameConfig> options)
         double x = req.X!.Value, y = req.Y!.Value;
         if (!World.InBounds(x, y))
             throw GameRuleException.Invalid("OUT_OF_BOUNDS", "That position is outside Willowmere.");
-        if (World.Collides(x, y))
+        // A player already overlapping a solid (e.g. an older save, before a fence became solid) may always walk out.
+        var stuck = World.Collides(s.Player.X, s.Player.Y);
+        if (!stuck && (World.Collides(x, y) || !World.PathClear(s.Player.X, s.Player.Y, x, y)))
             throw GameRuleException.Invalid("BLOCKED_MOVE", "Something solid is in the way.");
         var elapsed = s.Player.LastMoveAt is { } last ? Math.Max(0, (now - last).TotalSeconds) : 3600;
         var allowed = Config.PlayerSpeed * elapsed * 1.5 + Config.MoveSlackPixels;

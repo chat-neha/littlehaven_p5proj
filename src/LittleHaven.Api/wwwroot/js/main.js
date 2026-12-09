@@ -658,8 +658,9 @@ function updatePlayer(dt) {
     p.facing = dy < 0 ? 'up' : dy > 0 ? 'down' : dx < 0 ? 'left' : 'right';
     if (Math.abs(dx) > 0 && dy !== 0) p.facing = dx < 0 ? 'left' : 'right';
     const nx = p.x + dx * SPEED * dt, ny = p.y + dy * SPEED * dt;
-    if (!blocked(nx, p.y)) p.x = nx;
-    if (!blocked(p.x, ny)) p.y = ny;
+    const stuck = blocked(p.x, p.y); // never trap a player whose saved spot overlaps a solid
+    if (stuck || !blocked(nx, p.y)) p.x = nx;
+    if (stuck || !blocked(p.x, ny)) p.y = ny;
     p.anim += dt;
   } else p.anim = 0;
 

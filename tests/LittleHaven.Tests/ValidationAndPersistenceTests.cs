@@ -39,6 +39,26 @@ public sealed class ValidationAndPersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task FarmFencesBlockTopAndBottomButTheSidesAreOpen()
+    {
+        var p = await Player.NewAsync(http);
+        await p.Go("hub");
+        await p.MoveTo(300, 228); // main street, just below the farm's south fence
+        var before = await p.Snapshot();
+        (await p.Act(new { type = "MOVE", x = 300, y = 212 })).Rejected(HttpStatusCode.UnprocessableEntity, "BLOCKED_MOVE"); // hop over the fence
+        (await p.Act(new { type = "MOVE", x = 300, y = 218 })).Rejected(HttpStatusCode.UnprocessableEntity, "BLOCKED_MOVE"); // into the fence
+        Assert.Equal(before, await p.Snapshot());
+
+        // From the forest path, the north fence blocks too.
+        await p.MoveTo(232, 228); await p.MoveTo(232, 140); await p.MoveTo(300, 140);
+        (await p.Act(new { type = "MOVE", x = 300, y = 160 })).Rejected(HttpStatusCode.UnprocessableEntity, "BLOCKED_MOVE");
+
+        // The west side is open: walk in beside the fence and reach a plot.
+        await p.MoveTo(232, 140); await p.MoveTo(232, 190); await p.MoveTo(272, 180);
+        (await p.Act(new { type = "PLANT", targetId = "plot-1", cropType = "carrot" })).Ok();
+    }
+
+    [Fact]
     public async Task ReplayedActionIdsAreNotAppliedTwice()
     {
         var p = await Player.NewAsync(http);

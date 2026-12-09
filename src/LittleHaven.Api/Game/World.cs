@@ -39,7 +39,6 @@ public static class World
         new("plaza", new Rect(224, 248, 192, 72)),
         new("path", new Rect(0, 320, Width, 24)),
         new("path", new Rect(0, 414, Width, 20)),
-        new("path", new Rect(304, 140, 32, 12)),
         new("soil", new Rect(248, 152, 144, 64)),
         new("meadow", new Rect(0, 434, Width, 46)),
         new("path", new Rect(80, 208, 16, 8)),
@@ -58,6 +57,21 @@ public static class World
         var box = PlayerBox(x, y);
         return Solids.Any(s => s.Intersects(box));
     }
+
+    /// <summary>True if the player box can slide from A to B without touching a solid (sampled every 2px).</summary>
+    public static bool SegmentClear(double x0, double y0, double x1, double y1)
+    {
+        var steps = Math.Max(1, (int)Math.Ceiling(Distance(x0, y0, x1, y1) / 2));
+        for (var i = 1; i <= steps; i++)
+            if (Collides(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)) return false;
+        return true;
+    }
+
+    /// <summary>A move is walkable if the straight line, or either axis-aligned L (how the client slides along walls), is clear.</summary>
+    public static bool PathClear(double x0, double y0, double x1, double y1) =>
+        SegmentClear(x0, y0, x1, y1) ||
+        (SegmentClear(x0, y0, x1, y0) && SegmentClear(x1, y0, x1, y1)) ||
+        (SegmentClear(x0, y0, x0, y1) && SegmentClear(x0, y1, x1, y1));
 
     public static double Distance(double x1, double y1, double x2, double y2)
     {
@@ -111,6 +125,8 @@ public static class World
             new(40, 156, 96, 52), // house
             new(480, 156, 112, 52), // my shop
             new(300, 290, 40, 16), // heartwood trunk
+            new(246, 146, 148, 6), // farm fence, north side (the farm is entered from the west/east sides only)
+            new(246, 214, 148, 6), // farm fence, south side
             new(40, 356, 104, 52), // bakery
             new(264, 356, 112, 52), // museum
             new(488, 356, 104, 52), // flower shop
