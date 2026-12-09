@@ -49,7 +49,15 @@ public sealed partial class JsonFileSessionStore : ISessionStore
         var path = PathFor(session.SessionId);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(session, Json), ct);
-        File.Move(temp, path, overwrite: true);
+        // On Windows a scanner/indexer can briefly hold the just-written destination, so the atomic replace is retried.
+        for (var attempt = 1; ; attempt++)
+        {
+            try { File.Move(temp, path, overwrite: true); return; }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException && attempt < 8)
+            {
+                await Task.Delay(15 * attempt, ct);
+            }
+        }
     }
 
     public Task<string?> GetLatestSessionIdAsync(CancellationToken ct = default)

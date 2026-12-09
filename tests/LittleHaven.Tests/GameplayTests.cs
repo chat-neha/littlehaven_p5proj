@@ -67,13 +67,17 @@ public sealed class GameplayTests : IDisposable
     [Fact]
     public async Task QuestsStayHiddenUntilTheHeartwoodIsTouched()
     {
-        var p = await Player.NewAsync(http);
+        var p = await Player.NewAsync(http, visitHeartwood: false);
         var s = await p.Get();
         Assert.Null(s["activeQuest"]);
         Assert.False(s.Bool("heartwoodVisited"));
 
-        // Farming before the Heartwood is allowed but does not reveal a quest.
-        (await p.At("plot-1", new { type = "PLANT", targetId = "plot-1", cropType = "carrot" })).Ok();
+        // Before the Heartwood the player may only walk: every other action is rejected without changing state.
+        await p.Go("plot-1");
+        var before = await p.Snapshot();
+        (await p.Act(new { type = "PLANT", targetId = "plot-1", cropType = "carrot" })).Rejected(HttpStatusCode.Conflict, "HEARTWOOD_FIRST");
+        (await p.Act(new { type = "TALK", targetId = "house" })).Rejected(HttpStatusCode.Conflict, "HEARTWOOD_FIRST");
+        Assert.Equal(before, await p.Snapshot());
         Assert.Null((await p.Get())["activeQuest"]);
 
         var talk = (await p.At("heartwood", new { type = "TALK", targetId = "heartwood" })).Ok();

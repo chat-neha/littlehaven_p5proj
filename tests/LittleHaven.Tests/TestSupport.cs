@@ -89,13 +89,19 @@ public sealed class Player
 
     public Player(HttpClient http, string id) { this.http = http; Id = id; }
 
-    public static async Task<Player> NewAsync(HttpClient http, bool skipIntro = true)
+    /// <param name="visitHeartwood">Touch the Heartwood (the only thing allowed before it) and walk back to spawn.</param>
+    public static async Task<Player> NewAsync(HttpClient http, bool skipIntro = true, bool visitHeartwood = true)
     {
         var res = await http.PostAsync("/api/sessions", null);
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var body = JsonNode.Parse(await res.Content.ReadAsStringAsync())!;
         var p = new Player(http, body["sessionId"]!.GetValue<string>());
         if (skipIntro) (await p.Act(new { type = "INTRO_COMPLETE" })).Ok();
+        if (skipIntro && visitHeartwood)
+        {
+            (await p.At("heartwood", new { type = "TALK", targetId = "heartwood" })).Ok();
+            await p.Go("spawn");
+        }
         return p;
     }
 

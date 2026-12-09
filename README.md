@@ -25,7 +25,7 @@ session.
 ## Gameplay summary
 
 1. **Intro**: a skippable five-scene pixel cinematic (city, letter arrives, reading Grandma's letter, journey, arrival).
-2. **Explore**: no quest shows until you press E at the Heartwood. Grandma's journal line appears first, then the quest panel. This fires only once.
+2. **Touch the Heartwood**: a banner and a bobbing arrow guide you to the Heartwood. Until you touch it you can only walk; every other action returns `409 HEARTWOOD_FIRST` (older saves that already have a quest are never locked). No quest shows until you press E at the Heartwood. Grandma's journal line appears first, then the quest panel. This fires only once.
 3. **Level 1, Learn the Land**: plant, water, chop a tree, mine stone, replant and water the tree seed, harvest, then sell at My Shop. The first sale after the checklist is done brings **Mia**.
 4. **Level 2, Bakery** (3 wood, 2 stone, 30 coins): Heartwood stage 1, and the stray cat unlocks.
 5. **Level 3, Museum** (5 wood, 3 stone, 60 coins): **Sam** visits on the next sale. Heartwood stage 2.

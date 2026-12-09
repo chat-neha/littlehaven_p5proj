@@ -155,6 +155,11 @@ public sealed partial class GameEngine(IOptions<GameConfig> options)
             throw GameRuleException.Conflict("DUPLICATE_ACTION", $"Action '{req.ActionId}' was already applied.");
         if (!s.IntroComplete && type != ActionTypes.IntroComplete)
             throw GameRuleException.Conflict("INTRO_REQUIRED", "Finish (or skip) the introduction first.");
+        // Until the Heartwood is touched the player may only walk to it and touch it. (Sessions that already have a
+        // quest - e.g. older saves - are never locked out.)
+        if (!s.HeartwoodVisited && s.ActiveQuestId is null && type != ActionTypes.IntroComplete && type != ActionTypes.Move &&
+            !(type == ActionTypes.Talk && req.TargetId == "heartwood"))
+            throw GameRuleException.Conflict("HEARTWOOD_FIRST", "Touch the Heartwood at the centre of the village first.");
 
         var events = new List<GameEvent>();
         if (type == ActionTypes.Move && req.X is null)
@@ -453,7 +458,7 @@ public sealed partial class GameEngine(IOptions<GameConfig> options)
                 if (!s.HeartwoodVisited)
                 {
                     s.HeartwoodVisited = true;
-                    s.ActiveQuestId = Quests.LearnTheLand;
+                    s.ActiveQuestId ??= Quests.LearnTheLand; // never rewind an older save that already has a quest
                     AddDialogue(s, now, events, "Grandma", Story.HeartwoodJournal);
                     events.Add(new("quest", Story.QuestStart));
                 }

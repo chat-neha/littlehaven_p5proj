@@ -489,9 +489,16 @@ $('#inventory').addEventListener('click', (ev) => {
 });
 
 // ---------------- interaction ----------------
+// Before the Heartwood is touched, it is the only thing the player can interact with (the server enforces this too).
+const heartwoodLocked = () => !!G.state && !G.state.heartwoodVisited && !G.state.activeQuestId;
+
 function findTarget() {
   const p = G.player;
   let best = null, bd = Infinity;
+  if (heartwoodLocked()) {
+    const h = G.objById.heartwood;
+    return dist(p, h) <= h.interactRadius ? h : null;
+  }
   for (const o of G.world.objects) {
     const d = dist(p, o);
     if (d <= o.interactRadius && d < bd) { best = o; bd = d; }
@@ -852,6 +859,13 @@ function drawWorld() {
       if (!stoneAvailable(n) && near(o)) R.drawBubble(wc, o.x, o.y - 20, R.fmtTime((Date.parse(n.availableAt) - serverNow()) / 1000));
     }
   }
+  // guide arrow bobbing over the Heartwood until it is touched
+  if (heartwoodLocked() && G.mode === 'play' && G.target?.id !== 'heartwood') {
+    const ax = 320, ay = 222 + Math.round(Math.sin(t * 4) * 3);
+    wc.fillStyle = '#2b1d14'; wc.fillRect(ax - 6, ay - 1, 13, 5); wc.fillRect(ax - 4, ay + 4, 9, 2); wc.fillRect(ax - 2, ay + 6, 5, 2); wc.fillRect(ax - 1, ay + 8, 3, 1);
+    wc.fillStyle = '#ffd77a'; wc.fillRect(ax - 5, ay, 11, 3); wc.fillRect(ax - 3, ay + 3, 7, 2); wc.fillRect(ax - 1, ay + 5, 3, 2);
+    wc.fillStyle = '#fff1b8'; wc.fillRect(ax - 4, ay, 4, 1);
+  }
   // target marker
   if (G.target && G.mode === 'play' && !G.modal) {
     const tg = G.target, bob = Math.round(Math.sin(t * 5) * 1.5);
@@ -940,6 +954,7 @@ const toScreen = (x, y) => [x, y];
 function blitWorld() { ctx.drawImage(G.wcanvas, 0, 0); }
 
 function updatePrompt() {
+  $('#guide').classList.toggle('hidden', !(G.mode === 'play' && heartwoodLocked() && !G.modal && !dialogueOpen()));
   const el = $('#prompt');
   let text = '';
   if (G.mode === 'play' && G.target && !G.modal && !dialogueOpen()) text = `<b>E</b> &middot; ${describe(G.target)}`;
@@ -981,6 +996,7 @@ function frame(now) {
 // ---------------- flow ----------------
 async function showTitle() {
   G.mode = 'title';
+  $('#guide').classList.add('hidden');
   G.keys.clear(); G.dialogQueue = []; G.afterDialogue = []; $('#dialogue').classList.add('hidden'); $('#prompt').classList.add('hidden'); G.promptText = '';
   $('#hud').classList.add('hidden');
   $('#title').classList.remove('hidden');
@@ -1033,7 +1049,7 @@ function startPlay() {
   $('#hud').classList.remove('hidden');
   renderHud();
   if (G.state.mode === 'completed') openEnding();
-  else if (!G.state.heartwoodVisited) toast('Move with W A S D. Press E to interact with what is nearby.');
+  else if (heartwoodLocked()) toast('Move with W A S D. Press E to interact.');
 }
 
 async function boot() {

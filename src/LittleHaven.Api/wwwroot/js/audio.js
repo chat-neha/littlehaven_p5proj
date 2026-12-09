@@ -41,7 +41,7 @@ export class Audio {
     this.nature.connect(this.master); this.nature.connect(this.reverb);
     this.sfxBus = c.createGain(); this.sfxBus.gain.value = 1;
     this.sfxBus.connect(this.master);
-    this.startWind();
+    this.startWind?.(); // wind loop is currently disabled (commented out below)
     this.nextNote = c.currentTime + 0.5;
     this.timer = setInterval(() => this.schedule(), 200);
   }
