@@ -44,6 +44,7 @@ export class Audio {
     this.startWind?.(); // wind loop is currently disabled (commented out below)
     this.nextNote = c.currentTime + 0.5;
     this.timer = setInterval(() => this.schedule(), 200);
+    this.loadSamples();
   }
 
   setLife(v) {
@@ -200,6 +201,112 @@ export class Audio {
     src.start(t0);
   }
 
+  // Optional recorded meows (wwwroot/sounds/sounds.json). Falls back to the synthesized meow when none are listed.
+  async loadSamples() {
+    this.samples = { meow: [] };
+    try {
+      const res = await fetch(new URL('../sounds/sounds.json', import.meta.url), { cache: 'no-cache' });
+      if (!res.ok) return;
+      const manifest = await res.json();
+      for (const file of manifest.meow || []) {
+        try {
+          const data = await (await fetch(new URL(`../sounds/${file}`, import.meta.url))).arrayBuffer();
+          this.samples.meow.push(this.analyse(await this.ctx.decodeAudioData(data)));
+        } catch { console.warn(`Could not load sound ${file}`); }
+      }
+    } catch { /* no manifest: synthesized sounds only */ }
+  }
+
+  // Measure a recording once: its peak (to normalise loudness) and where the sound starts/ends (to skip silence).
+  analyse(buf) {
+    let peak = 0;
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) for (const v of buf.getChannelData(ch)) peak = Math.max(peak, Math.abs(v));
+    const d = buf.getChannelData(0), gate = peak * 0.03;
+    let a = 0, b = d.length - 1;
+    while (a < b && Math.abs(d[a]) < gate) a++;
+    while (b > a && Math.abs(d[b]) < gate) b--;
+    return { buf, peak: peak || 1, start: Math.max(0, a / buf.sampleRate - 0.01), dur: (b - a) / buf.sampleRate + 0.05 };
+  }
+
+  // Recorded sample, normalised so vol 0.05 sounds as loud as the synthesized meow, with a tiny fade at both ends.
+  playSample(s, { vol, when, rate }) {
+    const c = this.ctx, t0 = c.currentTime + when, len = s.dur / rate;
+    const src = c.createBufferSource(); src.buffer = s.buf; src.playbackRate.value = rate;
+    const level = vol * 1.4 / s.peak, g = c.createGain();
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + 0.008);
+    g.gain.setValueAtTime(level, t0 + Math.max(0.01, len - 0.03)); g.gain.linearRampToValueAtTime(0, t0 + len);
+    src.connect(g); g.connect(this.sfxBus); g.connect(this.reverb);
+    src.start(t0, s.start, s.dur); src.stop(t0 + len + 0.02);
+  }
+
+  // A short, high "mew" in the style of game cats: breathy onset, a quick rise then a fall through
+  // an "ee -> ow" vowel (two moving formants), several variants, each with a little random pitch.
+  meow({ pitch = 1, len = 0.42, vol = 0.05, when = 0 } = {}) {
+    if (!this.ctx) return;
+    const rate = pitch * (0.9 + Math.random() * 0.2); // random pitch per meow, like Minecraft's cats
+    if (this.samples?.meow.length) {
+      const pick = this.samples.meow[Math.floor(Math.random() * this.samples.meow.length)];
+      return this.playSample(pick, { vol, when, rate });
+    }
+    const c = this.ctx, t0 = c.currentTime + when;
+    const V = [ // variants: [start, peak, end] pitch (Hz), peak position, length multiplier
+      [640, 980, 560, 0.3, 1], [700, 1050, 620, 0.25, 0.8], [560, 900, 470, 0.4, 1.25], [760, 1000, 700, 0.5, 0.65],
+    ][Math.floor(Math.random() * 4)];
+    const L = len * V[4], peak = t0 + L * V[3], end = t0 + L;
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(V[0] * rate, t0);
+    o.frequency.exponentialRampToValueAtTime(V[1] * rate, peak);
+    o.frequency.exponentialRampToValueAtTime(V[2] * rate, end);
+    const vib = c.createOscillator(), vibGain = c.createGain();
+    vib.frequency.value = 9; vibGain.gain.value = 0;
+    vibGain.gain.setValueAtTime(0, t0); vibGain.gain.linearRampToValueAtTime(18 * rate, end); // vibrato grows into the tail
+    vib.connect(vibGain); vibGain.connect(o.frequency);
+    const voice = c.createGain(); voice.gain.value = 1;
+    o.connect(voice);
+    // breathy "h" onset
+    const n = c.createBufferSource(); n.buffer = this.breath || (this.breath = this.whiteNoise(0.6));
+    const nf = c.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2500;
+    const ng = c.createGain(); ng.gain.setValueAtTime(0.5, t0); ng.gain.exponentialRampToValueAtTime(0.02, t0 + 0.08);
+    n.connect(nf); nf.connect(ng); ng.connect(voice);
+    // two formants move from "ee" (F2 high) to "ow" (F2 low)
+    const out = c.createGain();
+    out.gain.setValueAtTime(0, t0);
+    out.gain.linearRampToValueAtTime(vol, t0 + 0.03);
+    out.gain.setValueAtTime(vol, t0 + L * 0.55);
+    out.gain.exponentialRampToValueAtTime(0.0001, end);
+    for (const [f0, f1, f2, q, mix] of [[1000, 1300, 750, 4, 1], [2600, 2400, 1100, 6, 0.7]]) {
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t0); f.frequency.linearRampToValueAtTime(f1, peak); f.frequency.linearRampToValueAtTime(f2, end);
+      const m = c.createGain(); m.gain.value = mix * 2.6;
+      voice.connect(f); f.connect(m); m.connect(out);
+    }
+    out.connect(this.sfxBus); out.connect(this.reverb);
+    o.start(t0); vib.start(t0); n.start(t0);
+    o.stop(end + 0.05); vib.stop(end + 0.05); n.stop(t0 + 0.1);
+  }
+
+  whiteNoise(sec) {
+    const c = this.ctx, len = Math.floor(c.sampleRate * sec), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  // Soft purr: low rumble pulsing ~24 times a second.
+  purr(dur = 1.6, when = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t0 = c.currentTime + when;
+    const src = c.createBufferSource(); src.buffer = this.noiseBuffer(dur + 0.1);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+    const am = c.createGain(); am.gain.value = 0.5;
+    const lfo = c.createOscillator(), depth = c.createGain();
+    lfo.frequency.value = 24; depth.gain.value = 0.5; lfo.connect(depth); depth.connect(am.gain);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.022, t0 + 0.25);
+    g.gain.setValueAtTime(0.022, t0 + dur - 0.4); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f); f.connect(am); am.connect(g); g.connect(this.sfxBus);
+    src.start(t0); lfo.start(t0); src.stop(t0 + dur + 0.1); lfo.stop(t0 + dur + 0.1);
+  }
+
   bell(notes, gap, vol = 0.05) {
     if (!this.ctx) return;
     notes.forEach((n, i) => this.piano(midi(n), this.ctx.currentTime + i * gap, { vol, dur: 2.2, bus: this.sfxBus }));
@@ -216,7 +323,11 @@ export class Audio {
       case 'coin': this.bell([84, 88], 0.07, 0.035); break;
       case 'repair': this.bell([60, 64, 67, 72, 76], 0.14, 0.05); break;
       case 'bloom': this.bell([60, 64, 67, 71, 74, 76, 79, 84], 0.18, 0.05); break;
-      case 'meow': this.tone(700, 0.25, { type: 'sine', vol: 0.05, slide: 300 }); this.tone(1000, 0.2, { type: 'sine', vol: 0.04, slide: -400, when: 0.2 }); break;
+      case 'meow': this.meow(); break;
+      case 'meowHappy': // fed: one bright, happy meow, then a purr
+        this.meow({ pitch: 1.12, len: 0.42, vol: 0.06 });
+        this.purr(1.8, 0.75);
+        break;
       case 'bell': this.bell([79, 84], 0.12, 0.04); break;
       case 'error': this.tone(220, 0.14, { type: 'sine', vol: 0.05 }); this.tone(185, 0.18, { type: 'sine', vol: 0.05, when: 0.1 }); break;
       case 'open': this.tone(660, 0.07, { type: 'sine', vol: 0.035 }); break;

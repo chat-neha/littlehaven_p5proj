@@ -247,104 +247,241 @@ export function drawCrop(ctx, o, plot, progress) {
   }
 }
 
-const BUILD_STYLE = {
-  house: { wall: '#ead6aa', timber: '#8a5a32', roof: '#b0503a', roofDark: '#8a3a2a', door: '#7a4a2a' },
-  shop: { wall: '#f0dcb0', timber: '#7a5a3a', roof: '#3f7a6a', roofDark: '#2f5c50', door: '#6a4a2a' },
-  bakery: { wall: '#f2d9b0', timber: '#9a6a3a', roof: '#c06a3a', roofDark: '#9a4e2a', door: '#7a4a2a' },
-  museum: { wall: '#ddd6c6', timber: '#a8a090', roof: '#6a6a8a', roofDark: '#4e4e6a', door: '#5a4a6a' },
-  flower_shop: { wall: '#f6e2e6', timber: '#a07a8a', roof: '#8a5aa0', roofDark: '#6a4080', door: '#6a4a5a' },
+// ---------------- buildings: chunky pixel-art (drawn at half resolution, scaled 2x) ----------------
+// Each building is rasterised once per (kind, size, repaired) into a small cached sprite where 1 art pixel = 2 world px.
+const BPAL = {
+  house: { wall: '#bfe4dc', wallLt: '#e2f6f1', wallDk: '#8cbdb4', roof: '#c86a3a', roofLt: '#e48c4e', roofDk: '#8a3f26', trim: '#6a3a24', shut: '#9a5a32', shutLt: '#c8803f', door: '#7a4426', doorLt: '#a0603a', base: '#b86a5a', baseLt: '#d48c7a', baseDk: '#874a40' },
+  shop: { wall: '#f2deb2', wallLt: '#fcefcc', wallDk: '#ccb285', roof: '#3f8a78', roofLt: '#5caa92', roofDk: '#2a5e52', trim: '#5a3a24', shut: '#3f7a6a', shutLt: '#5a9a88', door: '#6a4a2a', doorLt: '#8a6440', base: '#a08870', baseLt: '#c2aa90', baseDk: '#786250' },
+  bakery: { wall: '#f2dcb4', wallLt: '#fdeed2', wallDk: '#cfae86', roof: '#c4643a', roofLt: '#e28652', roofDk: '#8c4426', trim: '#7a4a2a', shut: '#a8643a', shutLt: '#cc8650', door: '#7a4426', doorLt: '#a0603a', base: '#b07a5a', baseLt: '#cc9878', baseDk: '#86563e' },
+  museum: { wall: '#e2dccc', wallLt: '#f6f2e6', wallDk: '#b6ae9e', roof: '#5e6a92', roofLt: '#7c8ab2', roofDk: '#404a6a', trim: '#8a8270', shut: '#7a7262', shutLt: '#9a9282', door: '#5a4a6a', doorLt: '#7a6a8a', base: '#b0a898', baseLt: '#ccc4b4', baseDk: '#8a8274' },
+  flower_shop: { wall: '#f6dce4', wallLt: '#fdf0f4', wallDk: '#d6b0bd', roof: '#8a5aa8', roofLt: '#aa7cc6', roofDk: '#60407a', trim: '#6a4050', shut: '#c06a8a', shutLt: '#e092ac', door: '#6a4a5a', doorLt: '#8a6a7a', base: '#b87a8a', baseLt: '#d49aa8', baseDk: '#8a5464' },
 };
+const BK = '#3a2218';
+const LEAF = ['#2f7a34', '#4a9a3e', '#6cbc52'];
+const BLOOM = ['#f4a6c0', '#f7d35a', '#fff0f5', '#7ab8f0', '#e86a8a'];
+const SPRITES = {};
+
+function buildingSprite(kind, w, h, repaired) {
+  const key = `${kind}|${w}|${h}|${repaired}`;
+  if (SPRITES[key]) return SPRITES[key];
+  const W = Math.round(w / 2), H = Math.round(h / 2), ox = 4, oy = 6;
+  const cv = document.createElement('canvas'); cv.width = W + 8; cv.height = H + oy + 1;
+  const g = cv.getContext('2d');
+  const broken = !repaired && kind !== 'house' && kind !== 'shop';
+  const p = broken ? Object.fromEntries(Object.entries(BPAL[kind]).map(([k, v]) => [k, dim(v)])) : BPAL[kind];
+  const r = rng(kind.length * 31 + w);
+  const P = (c, x, y, ww = 1, hh = 1) => { g.fillStyle = c; g.fillRect(x, y, ww, hh); };
+  const wallTop = oy + 12, bottom = oy + H - 1, cx = ox + Math.floor(W / 2);
+  const leaf = broken ? ['#6a5a3a', '#8a7448', '#a08a5a'] : LEAF;
+
+  // chimney (behind the roof)
+  if (kind === 'house' || kind === 'bakery') {
+    const chx = ox + W - 12;
+    P(BK, chx - 1, oy - 5, 7, 11); P(p.baseDk, chx, oy - 4, 5, 10); P(p.base, chx, oy - 4, 3, 10);
+    for (let yy = oy - 3; yy < oy + 5; yy += 2) P(p.baseLt, chx + ((yy / 2) % 2 ? 0 : 2), yy, 1, 1);
+    P(BK, chx - 2, oy - 6, 9, 2); P(p.roofDk, chx - 1, oy - 6, 7, 1);
+  }
+
+  // walls with clapboard lines, edge shading and a highlight column
+  P(BK, ox - 1, wallTop, W + 2, bottom - wallTop + 2);
+  P(p.wall, ox, wallTop, W, bottom - wallTop + 1);
+  if (kind !== 'museum') for (let yy = wallTop + 3; yy < bottom - 1; yy += 3) P(mix(p.wall, p.wallDk, 0.45), ox, yy, W, 1);
+  P(p.wallDk, ox, wallTop, 1, bottom - wallTop + 1); P(p.wallDk, ox + W - 1, wallTop, 1, bottom - wallTop + 1);
+  P(p.wallLt, ox + 1, wallTop + 1, 1, bottom - wallTop - 1);
+  P(p.wallDk, ox, wallTop + 1, W, 1); // eave shadow
+
+  // roof: stepped trapezoid with staggered shingles
+  for (let rr = 0; rr <= 12; rr++) {
+    const inset = Math.floor((12 - rr) * 0.45), x0 = ox - 3 + inset, x1 = ox + W + 2 - inset, y = oy + rr;
+    if (rr === 0) { P(BK, x0, y, x1 - x0 + 1, 1); continue; }
+    const band = Math.floor((rr - 1) / 3), ph = (rr - 1) % 3;
+    P(ph === 2 ? p.roofDk : ph === 0 ? p.roofLt : p.roof, x0, y, x1 - x0 + 1, 1);
+    if (ph === 1) for (let xx = x0 + ((band * 2) % 4); xx <= x1; xx += 4) P(p.roofDk, xx, y, 1, 1);
+    P(BK, x0, y, 1, 1); P(BK, x1, y, 1, 1);
+  }
+  P(BK, ox - 3, oy + 13, W + 6, 1);
+  if (broken) { // roof hole with jagged edges + missing shingles
+    const hx = ox + Math.floor(W * 0.22);
+    P(BK, hx, oy + 4, 7, 4); P(BK, hx + 1, oy + 3, 4, 6); P('#1e1612', hx + 1, oy + 4, 5, 3);
+    for (let i = 0; i < 6; i++) P(p.roofDk, ox + Math.floor(r() * W), oy + 2 + Math.floor(r() * 9), 2, 1);
+  }
+
+  // front gable (sign or attic window lives here)
+  const gable = kind !== 'museum';
+  const hw = kind === 'shop' ? 9 : 10, gh = 10;
+  if (gable) {
+    for (let i = 0; i <= gh; i++) {
+      const y = oy + 12 - i, half = Math.round(hw * (1 - i / (gh + 1)));
+      if (half < 1) { P(BK, cx - 1, y, 2, 1); continue; }
+      P(BK, cx - half - 2, y, half * 2 + 4, 1);
+      P(p.roofLt, cx - half - 1, y, 2, 1); P(p.roofLt, cx + half - 1, y, 2, 1);
+      if (half > 2) for (let xx = cx - half + 1; xx < cx + half - 1; xx++) P(xx % 2 ? p.wallLt : p.wall, xx, y, 1, 1);
+    }
+    P(p.trim, cx - hw + 1, oy + 12, hw * 2 - 2, 1);
+    if (kind === 'house') { // little round attic window
+      P(BK, cx - 2, oy + 5, 4, 5); P(BK, cx - 3, oy + 6, 6, 3);
+      P('#bfe8f4', cx - 2, oy + 6, 4, 3); P('#ffffff', cx - 2, oy + 6, 1, 1); P(BK, cx, oy + 6, 1, 3); P(BK, cx - 2, oy + 7, 4, 1);
+    }
+  } else { // museum: wide low pediment with a frieze
+    for (let i = 0; i <= 6; i++) {
+      const y = oy + 12 - i, half = Math.round((W / 2 + 1) * (1 - i / 7));
+      P(BK, cx - half - 1, y, half * 2 + 2, 1);
+      if (half > 1) P(i === 0 ? p.wallDk : p.wallLt, cx - half, y, half * 2, 1);
+    }
+    for (let xx = ox + 2; xx < ox + W - 2; xx += 3) P(p.wallDk, xx, oy + 12, 1, 1);
+  }
+
+  // windows: frame, glass with reflection or warm light, mullions, shutters and an overflowing window box
+  const lit = !broken;
+  const window = (x0, y0, { shutters = true, box = true, tall = false } = {}) => {
+    const gh2 = tall ? 8 : 6;
+    P(BK, x0 - 1, y0 - 1, 10, gh2 + 2);
+    P(lit ? '#ffd77a' : '#45444f', x0, y0, 8, gh2);
+    if (lit) { P('#fff1b8', x0, y0, 3, 2); P('#f2b860', x0 + 4, y0 + gh2 - 2, 4, 2); P(p.shutLt, x0, y0, 1, gh2); P(p.shutLt, x0 + 7, y0, 1, gh2); } // curtains
+    else { P('#6a6a78', x0 + 5, y0 + 1, 1, 1); P('#6a6a78', x0 + 6, y0 + 2, 1, 1); }
+    P(p.trim, x0 + 3, y0, 2, gh2); P(p.trim, x0, y0 + Math.floor(gh2 / 2) - 1, 8, 1);
+    if (tall) { P(BK, x0, y0 - 1, 8, 1); P(p.wallLt, x0 + 1, y0 - 2, 6, 1); } // arched lintel
+    if (shutters) for (const sx of [x0 - 3, x0 + 9]) {
+      P(BK, sx - (sx < x0 ? 0 : -1) - (sx < x0 ? 1 : 0), y0 - 1, 1, gh2 + 2);
+      P(p.shut, sx, y0 - 1, 2, gh2 + 2);
+      for (let yy = y0; yy < y0 + gh2; yy += 2) P(p.shutLt, sx, yy, 2, 1);
+      if (broken && sx > x0) P(BK, sx, y0 + 2, 2, 1); // hanging off a hinge
+    }
+    if (broken) { // boarded up
+      for (let i = 0; i < 8; i++) { P('#8a6a48', x0 + i, y0 + Math.floor(i * gh2 / 9), 1, 2); P('#8a6a48', x0 + i, y0 + gh2 - 2 - Math.floor(i * gh2 / 9), 1, 2); }
+    }
+    if (box) {
+      P(BK, x0 - 2, y0 + gh2, 12, 3); P(p.trim, x0 - 1, y0 + gh2 + 1, 10, 1);
+      for (let i = 0; i < 10; i++) {
+        const lx = x0 - 1 + i;
+        P(leaf[Math.floor(r() * 3)], lx, y0 + gh2 - 1 - Math.floor(r() * 2), 1, 2);
+        if (!broken && r() < 0.35) P(BLOOM[Math.floor(r() * BLOOM.length)], lx, y0 + gh2 - 2, 1, 1);
+      }
+      if (!broken) { P(leaf[0], x0 + 1, y0 + gh2 + 3, 1, 2); P(leaf[1], x0 + 6, y0 + gh2 + 3, 1, 1); } // trailing vines
+    }
+  };
+
+  const doorW = kind === 'museum' ? 10 : 8, doorH = 11, dx = cx - doorW / 2, dy = bottom - 1 - doorH;
+  const winY = wallTop + 3;
+  if (kind === 'museum') {
+    // columns with capitals and bases, tall arched windows between them
+    const cols = [ox + 2, ox + Math.round(W * 0.27), ox + W - Math.round(W * 0.27) - 3, ox + W - 5];
+    for (const c of cols) {
+      P(BK, c - 1, wallTop + 2, 5, 1); P(p.wallLt, c - 1, wallTop + 3, 5, 1);
+      P(p.wallLt, c, wallTop + 4, 3, bottom - wallTop - 6); P(p.wallDk, c + 2, wallTop + 4, 1, bottom - wallTop - 6);
+      P(p.wallDk, c - 1, bottom - 2, 5, 1);
+    }
+    window(ox + Math.round(W * 0.27) - 10, winY + 1, { shutters: false, box: false, tall: true });
+    window(ox + W - Math.round(W * 0.27) + 2, winY + 1, { shutters: false, box: false, tall: true });
+    // stone steps
+    P(BK, dx - 3, bottom - 1, doorW + 6, 2); P(p.baseLt, dx - 2, bottom - 1, doorW + 4, 1); P(p.base, dx - 2, bottom, doorW + 4, 1);
+  } else {
+    window(ox + 5, winY);
+    window(ox + W - 13, winY);
+  }
+
+  // shop: striped scalloped awning across the front + produce crates
+  if (kind === 'shop') {
+    for (let xx = ox - 1; xx <= ox + W; xx++) {
+      const red = Math.floor((xx - ox + 1) / 3) % 2 === 0;
+      P(red ? '#c84a3a' : '#f6ecd8', xx, wallTop + 1, 1, (xx - ox + 1) % 3 === 1 ? 3 : 2);
+    }
+    P(BK, ox - 1, wallTop, W + 2, 1);
+    for (const [bx, fruit] of [[dx - 8, '#e8812f'], [dx + doorW + 3, '#d8404a']]) {
+      P(BK, bx - 1, bottom - 4, 7, 5); P('#a8743f', bx, bottom - 3, 5, 3); P('#7a5230', bx, bottom - 2, 5, 1);
+      for (let i = 0; i < 5; i += 2) P(fruit, bx + i, bottom - 4, 1, 1);
+      P('#4f9a3a', bx + 1, bottom - 5, 1, 1);
+    }
+  }
+
+  // planter base with bushes (skipped where the door and steps are)
+  if (kind !== 'museum') {
+    P(BK, ox - 2, bottom - 1, W + 4, 3);
+    for (let xx = ox - 1; xx < ox + W + 1; xx++) P(((xx + (xx > cx ? 1 : 0)) % 4 === 0) ? p.baseDk : (xx % 2 ? p.base : p.baseLt), xx, bottom, 1, 1);
+    P(p.baseLt, ox - 1, bottom - 1 + 0, W + 2, 0);
+    for (let xx = ox - 1; xx < ox + W + 1; xx++) {
+      if (xx >= dx - 2 && xx <= dx + doorW + 1) continue;
+      if (kind === 'shop' && ((xx >= dx - 9 && xx <= dx - 2) || (xx >= dx + doorW + 2 && xx <= dx + doorW + 9))) continue;
+      const hh = 2 + Math.floor(r() * 2);
+      P(leaf[Math.floor(r() * 2)], xx, bottom - hh, 1, hh);
+      if (r() < 0.5) P(leaf[2], xx, bottom - hh, 1, 1);
+      if (!broken && kind !== 'house' && r() < 0.18) P(BLOOM[Math.floor(r() * BLOOM.length)], xx, bottom - hh, 1, 1);
+    }
+  }
+
+  // door: frame, panels, glass panes, knob, little awning, stone step
+  P(BK, dx - 1, dy - 1, doorW + 2, doorH + 2);
+  P(p.door, dx, dy, doorW, doorH + 1);
+  P(p.doorLt, dx + 1, dy + 5, 2, 5); P(p.doorLt, dx + doorW - 3, dy + 5, 2, 5);
+  P(lit ? '#ffe6a0' : '#55545e', dx + 1, dy + 1, doorW - 2, 3); P(p.door, cx - 1, dy + 1, 1, 3); P(p.door, dx + 1, dy + 2, doorW - 2, 1);
+  if (kind === 'museum') P(BK, cx - 1, dy, 1, doorH + 1);
+  P('#f2c443', dx + doorW - 2, dy + 6, 1, 1);
+  if (kind !== 'museum') {
+    P(BK, dx - 3, dy - 4, doorW + 6, 3); P(p.roof, dx - 2, dy - 4, doorW + 4, 1); P(p.roofLt, dx - 2, dy - 3, doorW + 4, 1);
+    P(p.wallDk, dx - 1, dy - 1, doorW + 2, 1);
+    P('#a89a88', dx - 1, bottom, doorW + 2, 1); P('#c8bca8', dx, bottom, doorW, 1);
+  }
+  if (broken) { // boarded door + cracks
+    for (let i = 0; i < doorW + 2; i++) { P('#9a7a52', dx - 1 + i, dy + 2 + Math.floor(i * 0.9), 1, 2); P('#9a7a52', dx - 1 + i, dy + 9 - Math.floor(i * 0.9), 1, 2); }
+    P(BK, ox + 3, wallTop + 11, 1, 2); P(BK, ox + 4, wallTop + 13, 1, 2); P(BK, ox + W - 4, wallTop + 2, 1, 3); P(BK, ox + W - 5, wallTop + 5, 1, 1);
+  }
+
+  // climbing vines on the corners (flower shop and Grandma's cottage)
+  if (kind === 'flower_shop' || kind === 'house') {
+    for (const vx of [ox, ox + W - 1]) for (let yy = wallTop + 2; yy < bottom - 1; yy++) {
+      if (r() < 0.75) P(leaf[Math.floor(r() * 3)], vx + (r() < 0.5 ? 0 : (vx === ox ? 1 : -1)), yy, 1, 1);
+      if (!broken && kind === 'flower_shop' && r() < 0.2) P(BLOOM[Math.floor(r() * 2)], vx, yy, 1, 1);
+    }
+  }
+  // flower shop: terracotta pots either side of the door
+  if (kind === 'flower_shop') for (const px of [dx - 5, dx + doorW + 2]) {
+    P(BK, px - 1, bottom - 4, 5, 4); P('#c8704a', px, bottom - 3, 3, 3); P('#e08a5a', px, bottom - 3, 3, 1);
+    P(leaf[1], px, bottom - 6, 3, 2); P(leaf[2], px + 1, bottom - 7, 1, 1);
+    if (!broken) { P(BLOOM[0], px, bottom - 7, 1, 1); P(BLOOM[1], px + 2, bottom - 6, 1, 1); }
+  }
+  // bakery: a little bench with a bread basket
+  if (kind === 'bakery') {
+    const bx = ox + W - 11;
+    P(BK, bx - 1, bottom - 4, 8, 1); P('#a8743f', bx, bottom - 4, 6, 1); P(BK, bx, bottom - 3, 1, 2); P(BK, bx + 5, bottom - 3, 1, 2);
+    if (!broken) { P('#c8823a', bx + 1, bottom - 6, 3, 2); P('#e8b060', bx + 2, bottom - 6, 1, 1); }
+  }
+
+  SPRITES[key] = { cv, ox, oy, dx, dy, doorW, W };
+  return SPRITES[key];
+}
 
 export function drawBuilding(ctx, o, kind, repaired, t) {
   const { x, y, w, h } = o.bounds;
-  const base = BUILD_STYLE[kind];
-  const st = repaired ? base : Object.fromEntries(Object.entries(base).map(([k, v]) => [k, dim(v)]));
-  const roofH = 28, wallTop = y + roofH - 4;
-  // shadow
-  ctx.fillStyle = 'rgba(40,30,20,0.22)'; ctx.fillRect(x + 3, y + h - 2, w, 4);
-  // walls
-  ctx.fillStyle = C.outline; ctx.fillRect(x - 1, wallTop - 1, w + 2, y + h - wallTop + 2);
-  ctx.fillStyle = st.wall; ctx.fillRect(x, wallTop, w, y + h - wallTop);
-  if (kind === 'museum') {
-    ctx.fillStyle = repaired ? '#f2eee4' : dim('#f2eee4');
-    for (let i = 0; i < 5; i++) { const px = x + 6 + i * ((w - 18) / 4); ctx.fillRect(px, wallTop + 4, 6, y + h - wallTop - 6); }
-    ctx.fillStyle = st.timber; ctx.fillRect(x, y + h - 3, w, 3);
-  } else {
-    ctx.fillStyle = st.timber;
-    ctx.fillRect(x, wallTop, w, 2); ctx.fillRect(x, y + h - 2, w, 2);
-    ctx.fillRect(x, wallTop, 2, y + h - wallTop); ctx.fillRect(x + w - 2, wallTop, 2, y + h - wallTop);
-    if (kind === 'house' || kind === 'bakery') { ctx.fillRect(x + w / 2 - 18, wallTop, 2, y + h - wallTop); ctx.fillRect(x + w / 2 + 16, wallTop, 2, y + h - wallTop); }
-  }
-  // roof (trapezoid with shingle rows)
-  for (let i = 0; i < roofH; i++) {
-    const inset = Math.round((roofH - i) * 0.55);
-    ctx.fillStyle = i === 0 ? C.outline : (Math.floor(i / 4) % 2 ? st.roofDark : st.roof);
-    ctx.fillRect(x - 5 + inset, y + i, w + 10 - inset * 2, 1);
-  }
-  ctx.fillStyle = C.outline; ctx.fillRect(x - 5, y + roofH - 1, w + 10, 1);
-  if (kind === 'museum') { // pediment
-    ctx.fillStyle = repaired ? '#e8e2d2' : dim('#e8e2d2');
-    for (let i = 0; i < 10; i++) ctx.fillRect(x + w / 2 - i * 2, y + 6 + i, i * 4, 1);
-  }
-  if (kind === 'bakery') { // chimney
-    ctx.fillStyle = C.outline; ctx.fillRect(x + w - 26, y - 4, 10, 14);
-    ctx.fillStyle = repaired ? '#a85a3a' : dim('#a85a3a'); ctx.fillRect(x + w - 25, y - 3, 8, 12);
-  }
-  // door
-  const dx = Math.round(x + w / 2 - 8), dy = y + h - 22;
-  ctx.fillStyle = C.outline; ctx.fillRect(dx - 1, dy - 1, 18, 23);
-  ctx.fillStyle = st.door; ctx.fillRect(dx, dy, 16, 22);
-  ctx.fillStyle = repaired ? '#9a6a3a' : dim('#9a6a3a'); ctx.fillRect(dx + 2, dy + 2, 5, 18); ctx.fillRect(dx + 9, dy + 2, 5, 18);
-  ctx.fillStyle = '#f2c443'; ctx.fillRect(dx + 12, dy + 11, 1, 2);
-  // windows
-  const winY = wallTop + 7;
-  for (const wx of [x + 10, x + w - 26]) {
-    ctx.fillStyle = C.outline; ctx.fillRect(wx - 1, winY - 1, 18, 14);
-    const lit = repaired || kind === 'house' || kind === 'shop';
-    ctx.fillStyle = lit ? '#ffd77a' : '#3e3e4c'; ctx.fillRect(wx, winY, 16, 12);
-    if (lit) { ctx.fillStyle = '#fff1b8'; ctx.fillRect(wx + 1, winY + 1, 6, 4); }
-    ctx.fillStyle = st.timber; ctx.fillRect(wx + 7, winY, 2, 12); ctx.fillRect(wx, winY + 5, 16, 2);
-    if (kind === 'flower_shop') { // flower boxes
-      ctx.fillStyle = '#7a4a2a'; ctx.fillRect(wx - 1, winY + 12, 18, 3);
-      for (let i = 0; i < 6; i++) { ctx.fillStyle = repaired ? PETALS[i] : '#7a6a4a'; ctx.fillRect(wx + i * 3, winY + 10, 2, 2); }
-    }
-    if (!repaired && kind !== 'house' && kind !== 'shop') {
-      ctx.fillStyle = '#8a6a48';
-      for (let i = 0; i < 16; i++) { ctx.fillRect(wx + i, winY + Math.floor(i * 0.7), 1, 2); ctx.fillRect(wx + i, winY + 11 - Math.floor(i * 0.7), 1, 2); }
+  const s = buildingSprite(kind, w, h, repaired);
+  const broken = !repaired && kind !== 'house' && kind !== 'shop';
+  ctx.fillStyle = 'rgba(40,30,20,0.22)'; ctx.fillRect(x + 4, y + h - 1, w, 4); // ground shadow
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(s.cv, x - s.ox * 2, y - s.oy * 2, s.cv.width * 2, s.cv.height * 2);
+  // sign on the gable / pediment (crisp icon on a little plaque)
+  const sx = Math.round(x + w / 2 - 7), sy = kind === 'museum' ? y + 12 : y + 9;
+  if (kind !== 'house') {
+    ctx.fillStyle = BK; ctx.fillRect(sx, sy, 14, 11);
+    ctx.fillStyle = broken ? '#9a9080' : '#ecd6a6'; ctx.fillRect(sx + 1, sy + 1, 12, 9);
+    if (kind === 'bakery') {
+      ctx.fillStyle = broken ? '#8a7a62' : '#c8823a'; ctx.fillRect(sx + 3, sy + 4, 8, 4); ctx.fillRect(sx + 4, sy + 3, 6, 1);
+      ctx.fillStyle = broken ? '#9a8a72' : '#e8b060'; ctx.fillRect(sx + 5, sy + 4, 1, 2); ctx.fillRect(sx + 8, sy + 4, 1, 2);
+    } else {
+      const icon = kind === 'shop' ? 'coin' : kind === 'flower_shop' ? 'flower' : 'stone';
+      if (broken) ctx.globalAlpha = 0.55;
+      ctx.drawImage(ICONS[icon], sx + 3, sy + 2);
+      ctx.globalAlpha = 1;
     }
   }
-  if (kind === 'shop') { // striped awning + coin sign
-    for (let i = 0; i < w + 4; i++) { ctx.fillStyle = Math.floor(i / 6) % 2 ? '#f6ecd8' : '#c84a3a'; ctx.fillRect(x - 2 + i, wallTop - 1, 1, 6 + ((i % 6) < 3 ? 1 : 0)); }
-    ctx.fillStyle = C.outline; ctx.fillRect(x + w / 2 - 7, dy - 13, 14, 11);
-    ctx.fillStyle = '#e8d0a0'; ctx.fillRect(x + w / 2 - 6, dy - 12, 12, 9);
-    ctx.drawImage(ICONS.coin, Math.round(x + w / 2 - 4), dy - 12);
-  }
-  if (kind === 'bakery' || kind === 'flower_shop' || kind === 'museum') {
-    const icon = kind === 'bakery' ? 'wood' : kind === 'flower_shop' ? 'flower' : 'stone';
-    ctx.fillStyle = C.outline; ctx.fillRect(x + w / 2 - 7, dy - 13, 14, 11);
-    ctx.fillStyle = repaired ? '#e8d0a0' : '#9a9080'; ctx.fillRect(x + w / 2 - 6, dy - 12, 12, 9);
-    if (kind === 'bakery') { // little loaf
-      ctx.fillStyle = repaired ? '#c8823a' : '#8a7a62'; ctx.fillRect(x + w / 2 - 4, dy - 9, 8, 4); ctx.fillRect(x + w / 2 - 3, dy - 10, 6, 1);
-    } else ctx.drawImage(ICONS[icon], Math.round(x + w / 2 - 4), dy - 12);
-  }
-  if (!repaired && kind !== 'house' && kind !== 'shop') {
-    // roof hole + boarded door + cracks
-    ctx.fillStyle = '#2a2420'; ctx.fillRect(x + w * 0.3, y + 10, 14, 6); ctx.fillRect(x + w * 0.3 + 3, y + 8, 8, 10);
-    ctx.fillStyle = '#9a7a52';
-    for (let i = 0; i < 18; i++) { ctx.fillRect(dx - 1 + i, dy + 4 + Math.floor(i * 0.8), 1, 2); ctx.fillRect(dx - 1 + i, dy + 18 - Math.floor(i * 0.8), 1, 2); }
-    ctx.fillStyle = 'rgba(40,30,20,0.5)';
-    ctx.fillRect(x + 6, wallTop + 22, 1, 4); ctx.fillRect(x + 7, wallTop + 25, 1, 3); ctx.fillRect(x + w - 10, wallTop + 4, 1, 5);
-  }
-  // lantern by the door
-  const lx = dx + 20, ly = dy + 2;
-  ctx.fillStyle = C.outline; ctx.fillRect(lx, ly, 4, 6);
-  const glowing = repaired || kind === 'house' || kind === 'shop';
-  ctx.fillStyle = glowing ? '#ffd77a' : '#5a5448'; ctx.fillRect(lx + 1, ly + 1, 2, 4);
-  if (glowing) {
+  // lantern beside the door with a soft animated glow
+  const lx = x + (s.dx + s.doorW + 2 - s.ox) * 2, ly = y + (s.dy - s.oy) * 2 + 4;
+  ctx.fillStyle = BK; ctx.fillRect(lx, ly, 5, 7);
+  ctx.fillStyle = broken ? '#5a5448' : '#ffd77a'; ctx.fillRect(lx + 1, ly + 1, 3, 5);
+  if (!broken) {
+    ctx.fillStyle = '#fff1b8'; ctx.fillRect(lx + 1, ly + 1, 1, 2);
     const a = 0.16 + Math.sin(t * 1.5 + x) * 0.03;
-    const g = ctx.createRadialGradient(lx + 2, ly + 3, 1, lx + 2, ly + 3, 18);
-    g.addColorStop(0, `rgba(255,215,120,${a})`); g.addColorStop(1, 'rgba(255,215,120,0)');
-    ctx.fillStyle = g; ctx.fillRect(lx - 18, ly - 15, 40, 40);
+    const gr = ctx.createRadialGradient(lx + 2, ly + 3, 1, lx + 2, ly + 3, 18);
+    gr.addColorStop(0, `rgba(255,215,120,${a})`); gr.addColorStop(1, 'rgba(255,215,120,0)');
+    ctx.fillStyle = gr; ctx.fillRect(lx - 18, ly - 15, 40, 40);
   }
 }
 

@@ -38,6 +38,10 @@ adds movement and sound: swaying trees and grass, drifting leaves, wandering cow
 bushes and flower beds regrowing, butterflies and birds, and crickets, birdsong and a distant dove over soft
 generative piano music. It is derived client-side from server state, so it changes no rules.
 
+**Optional recorded sounds:** the cat's meow is synthesized (several random variants, randomly pitched). To use real
+recordings instead, put audio files in `wwwroot/sounds/` and list them in `sounds.json` (`"meow": ["meow-1.ogg", ...]`).
+Only use recordings you own or that are licensed for this project (e.g. CC0); do not copy sounds from other games.
+
 **Cat and dairy:** after the bakery repair, buy milk at the Dairy Farm (south, 10 coins) and feed the stray cat 3 times. It then follows you. Each feed keeps it content for 10 minutes. When it gets hungry it waits where it is and never leaves or loses friendship.
 
 Timers (seconds, configurable under `Game` in `appsettings.json`): carrot 120, strawberry 300, sapling 120,

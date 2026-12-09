@@ -1,0 +1,6 @@
+{
+  "_readme": "Optional recorded sounds. List files in this folder (e.g. \"meow-1.ogg\"). Only use recordings you own or that are CC0/licensed for this project. Empty list = synthesized sounds.",
+  "meow": [
+    "meow-1.mp3"
+  ]
+}

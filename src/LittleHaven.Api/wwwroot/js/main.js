@@ -150,11 +150,16 @@ function handleEvents(events, targetId) {
         sparkle(320, 250, 24);
         if (e.amount === 3) audio.sfx('bloom');
         break;
-      case 'cat':
-        audio.sfx('meow');
-        if (/milk|drinks|laps/i.test(e.text)) hearts(G.cat.x, G.cat.y - 10);
+      case 'cat': {
+        const fed = /milk|drinks|laps|trusts/i.test(e.text);
+        if (fed) { audio.sfx('meowHappy'); hearts(G.cat.x, G.cat.y - 10); }
+        else if (/purrs/i.test(e.text)) { audio.purr(1.4); audio.meow({ pitch: 1.15, len: 0.35, vol: 0.04, when: 0.5 }); }
+        else audio.sfx('meow');
+        G.catMeowAt = G.t + 15 + Math.random() * 20; // don't talk over itself right after
+        G.catBubble = 1.2;
         queueDialogue('Cat', e.text);
         break;
+      }
       case 'ending': G.pendingEnding = true; break;
     }
   }
@@ -689,6 +694,21 @@ function updateCat(dt) {
   G.cat.moving = d > 3;
   if (Math.abs(vx) > 0.05) G.cat.facing = vx < 0 ? 'left' : 'right';
   G.cat.anim += dt;
+
+  // Every so often the cat meows on its own - more often when it's hungry and waiting for milk.
+  // Louder close by, fading out with distance.
+  G.catBubble = Math.max(0, (G.catBubble || 0) - dt);
+  if (G.catMeowAt == null) G.catMeowAt = G.t + 8 + Math.random() * 10;
+  if (G.mode === 'play' && G.t >= G.catMeowAt) {
+    const hungry = c.adopted && !catFollowing();
+    const far = Math.hypot(p.x - G.cat.x, p.y - G.cat.y);
+    const vol = 0.05 * Math.max(0, 1 - far / 320);
+    if (vol > 0.004) {
+      audio.meow({ vol, pitch: hungry ? 0.95 : 1.05 + Math.random() * 0.15, len: hungry ? 0.7 : 0.45 + Math.random() * 0.2 });
+      G.catBubble = 1.2;
+    }
+    G.catMeowAt = G.t + (hungry ? 10 + Math.random() * 12 : 22 + Math.random() * 30);
+  }
 }
 
 function updateCows(dt) {
@@ -836,7 +856,7 @@ function drawWorld() {
       add(o.y - 1, c => drawChar(c, G.chars[npc], 'down', 0, o.x + 24, o.y - 1 - bob), false);
     }
   }
-  if (s.cat.unlocked) add(G.cat.y, drawCatSprite, false);
+  if (s.cat.unlocked) add(G.cat.y, c => { drawCatSprite(c); if (G.catBubble > 0) R.drawBubble(c, G.cat.x + 6, G.cat.y - 22, '!', '#c8643a'); }, false);
   const p = G.player;
   add(p.y, c => drawChar(c, G.chars.player, p.facing, p.moving ? 1 + (Math.floor(p.anim * 8) % 2) : 0, p.x, p.y), false);
   list.sort((a, b) => a[0] - b[0]);
