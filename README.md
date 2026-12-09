@@ -20,7 +20,6 @@ session.
 | Esc | Close dialogue / shop / journal; opens the pause menu otherwise; skips the intro |
 | Space / Enter / click | Advance dialogue and intro captions |
 | J / H / M / Q | Journal, hint, mute, expand quest checklist |
-| Z | Toggle the close-up camera (default, 2x, follows you) and the whole-village view |
 | Mouse | Shop Sell One / Sell All, repair, buy milk, feed cat, menu buttons |
 
 ## Gameplay summary

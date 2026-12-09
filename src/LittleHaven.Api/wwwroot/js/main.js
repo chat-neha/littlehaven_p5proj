@@ -39,7 +39,7 @@ const G = {
   dialogQueue: [], pendingEnding: false, modal: null, target: null, t: 0,
   objById: {}, chars: null, catSprites: null, cinematic: null, promptText: '',
   questExpanded: false, holdQuest: false, afterDialogue: [],
-  life: 0, lifeLevel: -1, audioLife: -1, cam: { x: 0, y: 0, z: 0 }, zoom: 2,
+  life: 0, lifeLevel: -1, audioLife: -1, 
   butterflies: [], birds: [], grass: [],
   wcanvas: null, wctx: null, buf: null, bctx: null, tmp: null, tctx: null, lushMask: null,
 };
@@ -348,7 +348,7 @@ function renderModal() {
         <div class="row"><kbd>W A S D</kbd><span class="grow">Move (arrow keys also work)</span></div>
         <div class="row"><kbd>E</kbd><span class="grow">Interact with what's in front of you</span></div>
         <div class="row"><kbd>Esc</kbd><span class="grow">Close panels / this menu</span></div>
-        <div class="row"><kbd>J</kbd> Journal &nbsp; <kbd>H</kbd> Hint &nbsp; <kbd>M</kbd> Mute &nbsp; <kbd>Z</kbd> Zoom</div>
+        <div class="row"><kbd>J</kbd> Journal &nbsp; <kbd>H</kbd> Hint &nbsp; <kbd>M</kbd> Mute</div>
         <p class="note">Your progress is saved automatically.</p>
         <div class="actions"><button data-act="mute">${audio.muted ? 'Unmute' : 'Mute'} sound</button><button data-act="hint">Get a hint</button>
         <button data-act="home">Home screen</button><button data-act="newgame">New Game</button><button class="primary" data-act="close">Resume</button></div>`;
@@ -473,7 +473,7 @@ $('#quest').addEventListener('click', toggleQuest);
 
 // Fade HUD panels when the player walks underneath them, so they never hide the world.
 function fadeHud() {
-  const [px, py] = toScreen(G.player.x, G.player.y), z = G.cam.z;
+  const [px, py] = toScreen(G.player.x, G.player.y), z = 1;
   for (const el of [$('#quest'), $('#inventory')]) {
     const under = px > el.offsetLeft - 8 * z && px < el.offsetLeft + el.offsetWidth + 8 * z &&
       py > el.offsetTop - 4 * z && py - 18 * z < el.offsetTop + el.offsetHeight;
@@ -614,7 +614,6 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'h') hint();
   else if (k === 'm') toggleMute();
   else if (k === 'q') toggleQuest();
-  else if (k === 'z') { G.zoom = G.zoom === 2 ? 1 : 2; toast(G.zoom === 2 ? 'Close-up view' : 'Whole village view'); }
 });
 window.addEventListener('keyup', (e) => { const d = MOVE_KEYS[e.key.toLowerCase()]; if (d) G.keys.delete(d); });
 window.addEventListener('blur', () => G.keys.clear());
@@ -936,20 +935,9 @@ function drawParticles() {
   }
 }
 
-// ---------------- camera (Stardew-style close view; Z toggles the whole map) ----------------
-function updateCamera(dt) {
-  const z = G.mode === 'play' ? G.zoom : 1;
-  const vw = 640 / z, vh = 480 / z;
-  const tx = Math.min(640 - vw, Math.max(0, G.player.x - vw / 2)), ty = Math.min(480 - vh, Math.max(0, G.player.y - 10 - vh / 2));
-  if (G.cam.z !== z) { G.cam.x = tx; G.cam.y = ty; G.cam.z = z; }
-  else { const k = Math.min(1, dt * 7); G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k; }
-}
-const camX = () => Math.round(G.cam.x), camY = () => Math.round(G.cam.y);
-const toScreen = (x, y) => [(x - camX()) * G.cam.z, (y - camY()) * G.cam.z];
-function blitWorld() {
-  const z = G.cam.z;
-  ctx.drawImage(G.wcanvas, camX(), camY(), 640 / z, 480 / z, 0, 0, 640, 480);
-}
+// ---------------- fixed full-map view (the whole village is always on screen) ----------------
+const toScreen = (x, y) => [x, y];
+function blitWorld() { ctx.drawImage(G.wcanvas, 0, 0); }
 
 function updatePrompt() {
   const el = $('#prompt');
@@ -979,7 +967,7 @@ function frame(now) {
     G.cinematic.draw();
   } else if (G.state && (G.mode === 'play' || G.mode === 'title')) {
     if (G.mode === 'play') { updatePlayer(dt); G.target = findTarget(); }
-    updateLife(dt); updateCat(dt); updateCows(dt); ambient(dt); updateParticles(dt); updateCamera(dt);
+    updateLife(dt); updateCat(dt); updateCows(dt); ambient(dt); updateParticles(dt);
     drawWorld(); drawParticles(); blitWorld();
     if (G.mode === 'title') { ctx.fillStyle = 'rgba(20,14,10,0.25)'; ctx.fillRect(0, 0, 640, 480); }
     updatePrompt();
@@ -1020,7 +1008,7 @@ function enterSession(s) {
   history.replaceState(null, '', `?session=${s.sessionId}`);
   G.dialogQueue = []; $('#dialogue').classList.add('hidden');
   G.modal = null; $('#modal').classList.add('hidden');
-  G.lifeLevel = -1; G.cam.z = 0; G.butterflies = []; G.birds = [];
+  G.lifeLevel = -1; G.butterflies = []; G.birds = [];
   applyState(s, true);
   $('#title').classList.add('hidden');
   if (!s.introComplete) startIntro();
