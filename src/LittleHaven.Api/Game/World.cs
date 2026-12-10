@@ -17,7 +17,7 @@ public sealed record Prop(string Kind, double X, double Y);
 /// <summary>
 /// The single scroll-free map of Willowmere (40x30 tiles of 16px). Shared with the browser via GET /api/world,
 /// so the client renders exactly the geometry the server validates against.
-/// Rows (top to bottom): enchanted forest, house/farm/shop, Heartwood, bakery/museum/flower shop, dairy farm.
+/// Rows (top to bottom): enchanted forest, house/farm/shop, dairy farm + Heartwood, bakery/museum/flower shop, meadow.
 /// </summary>
 public static class World
 {
@@ -138,8 +138,8 @@ public static class World
         list.Add(new(Buildings.Museum, "building", "Museum", 320, 414, 26, new Rect(264, 344, 112, 64), true));
         list.Add(new(Buildings.FlowerShop, "building", "Flower Shop", 540, 414, 26, new Rect(488, 344, 104, 64), true));
 
-        // Dairy farm at the bottom edge (milk stall faces north toward the path).
-        list.Add(new("dairy", "dairy", "Dairy Farm", 320, 434, 30, new Rect(292, 438, 56, 26), true));
+        // Dairy farm on the grass west of the Heartwood plaza (milk stall faces north toward the main street).
+        list.Add(new("dairy", "dairy", "Dairy Farm", 164, 260, 30, new Rect(136, 266, 56, 26), true));
         return list;
     }
 
@@ -156,9 +156,8 @@ public static class World
             new(40, 356, 104, 52), // bakery
             new(264, 356, 112, 52), // museum
             new(488, 356, 104, 52), // flower shop
-            new(292, 444, 56, 22), // milk stall
-            new(196, 446, 84, 30), // cow pen west
-            new(360, 446, 84, 30), // cow pen east
+            new(136, 272, 56, 22), // milk stall
+            new(16, 272, 98, 30), // cow pen (west of the milk stall)
         };
         foreach (var z in Zones.Where(z => z.Kind == "pond")) solids.Add(z.Area);
         foreach (var p in Props)

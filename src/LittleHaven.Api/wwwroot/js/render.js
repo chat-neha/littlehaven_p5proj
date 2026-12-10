@@ -105,8 +105,8 @@ export function renderTerrain(world) {
   }
   paintForestEdge(ctx, world);        // forest-ground.js: the dense tree line along the top
   paintForestScatter(ctx, world);     // forest-decor.js: flat ground details (ferns, mushrooms, moss, pebbles)
-  // cow pens
-  for (const px of [196, 360]) fence(ctx, px, 446, 84, 30);
+  // cow pen beside the milk stall (matches the solid in World.cs)
+  fence(ctx, 16, 272, 96, 30);
   // village entrance arch on the west street
   ctx.fillStyle = '#6a4428'; ctx.fillRect(2, 212, 3, 22); ctx.fillRect(2, 246, 3, 6);
   ctx.fillStyle = '#8a6040'; ctx.fillRect(0, 208, 10, 3);

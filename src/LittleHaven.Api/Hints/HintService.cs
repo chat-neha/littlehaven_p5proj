@@ -129,7 +129,7 @@ public static class HintCatalog
                 return (s.ActiveQuestId, "gather", "Gather wood, stone and coins, then press E at the building's door to repair it.");
             default:
                 if (s.Cat.Unlocked && !s.Cat.Adopted)
-                    return ("befriend_cat", "feed", "Buy milk at the dairy farm (south) and feed the stray cat near the bakery.");
+                    return ("befriend_cat", "feed", "Buy milk at the dairy farm (west of the Heartwood) and feed the stray cat near the bakery.");
                 return (Quests.WelcomeHome, "free_play", "Willowmere is home now. Keep farming, or visit your neighbours.");
         }
     }

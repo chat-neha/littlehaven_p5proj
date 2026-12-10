@@ -41,7 +41,7 @@ function sceneReading(ctx, t, chars) {
   writeLetter(ctx, y, t);
   if (t > letterEnd()) { // gentle continue hint once the letter is fully written
     ctx.globalAlpha = Math.min(1, (t - letterEnd()) * 2) * (0.6 + 0.4 * Math.sin(t * 3));
-    ctx.font = '11px "Lucida Console", Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f4ead2';
+    ctx.font = '11px "Upheaval", "Lucida Console", Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f4ead2';
     ctx.fillText('Click / Space to continue  ·  Esc to skip', W / 2, 462);
     ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }

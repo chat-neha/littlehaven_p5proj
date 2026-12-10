@@ -341,7 +341,7 @@ function renderModal() {
       const status = c.adopted ? (catFollowing() ? 'Content and following you.' : 'A little hungry - waiting patiently.') : (c.discovered ? 'Wary, but curious.' : 'A stray cat sitting near the old path.');
       h = `<h3>${c.adopted ? 'Your Cat' : 'Stray Cat'}</h3>` + card('cat', c.adopted ? 'Companion' : 'Stray cat', `<span class="hearts">${heartsTxt}</span><br>${status}`) +
         `<div class="actions"><button class="primary" data-act="feed" ${s.inventory.milk > 0 ? '' : 'disabled'}>Feed Milk (${s.inventory.milk})</button><button data-act="pet">Pet</button><button data-act="close">Leave (Esc)</button></div>`;
-      if (s.inventory.milk < 1) h += `<p class="note">You have no milk. The Dairy Farm to the south sells it.</p>`;
+      if (s.inventory.milk < 1) h += `<p class="note">You have no milk. The Dairy Farm west of the Heartwood sells it.</p>`;
       break;
     }
     case 'journal': {
@@ -781,7 +781,7 @@ function updateLife(dt) {
 }
 
 // decorative props on free grass (no collision, purely visual)
-const BUSHES = [[18, 168], [158, 176], [226, 196], [418, 172], [456, 198], [616, 178], [24, 290], [112, 302], [186, 272],
+const BUSHES = [[18, 168], [158, 176], [226, 196], [418, 172], [456, 198], [616, 178], [300, 458], [124, 310], [208, 300],
   [456, 282], [548, 304], [614, 270], [164, 386], [236, 398], [404, 384], [470, 400], [20, 392], [622, 398]];
 const BEDS = [[244, 268], [396, 268], [244, 314], [396, 314]];
 
@@ -791,7 +791,7 @@ function buildDecor() {
     G.world.zones.some(z => z.kind !== 'meadow' && x > z.area.x - 4 && x < z.area.x + z.area.w + 4 && y > z.area.y - 2 && y < z.area.y + z.area.h + 8) ||
     G.world.objects.some(o => o.bounds && x > o.bounds.x - 6 && x < o.bounds.x + o.bounds.w + 6 && y > o.bounds.y - 4 && y < o.bounds.y + o.bounds.h + 10) ||
     BUSHES.some(([bx, by]) => Math.abs(bx - x) < 10 && Math.abs(by - y) < 8) ||
-    (x > 190 && x < 450 && y > 440);
+    (x > 10 && x < 120 && y > 262 && y < 312); // cow pen
   G.grass = [];
   for (let i = 0; i < 400 && G.grass.length < 70; i++) {
     const x = 6 + Math.floor(r() * 628), y = 118 + Math.floor(r() * 356);
@@ -1195,7 +1195,7 @@ async function boot() {
   G.terrain = R.renderTerrain(G.world);
   for (const o of G.world.objects) G.objById[o.id] = o;
   initBuffers(); buildDecor();
-  G.cows = [{ x: 205, y: 452, min: 200, max: 258 }, { x: 240, y: 460, min: 200, max: 258 }, { x: 372, y: 455, min: 364, max: 424 }]
+  G.cows = [{ x: 26, y: 276, min: 20, max: 90 }, { x: 58, y: 286, min: 20, max: 90 }, { x: 84, y: 279, min: 20, max: 90 }]
     .map(c => ({ ...c, vx: 0, wait: Math.random() * 3, flip: false }));
   // Every visit starts on the home screen (Continue resumes the latest save), even if the URL names a session.
   if (location.search) history.replaceState(null, '', location.pathname);
