@@ -47,7 +47,7 @@ public static class GameEndpoints
             ActionRequest? request;
             try
             {
-                request = await JsonSerializer.DeserializeAsync<ActionRequest>(ctx.Request.Body, JsonFileSessionStore.Json, ct);
+                request = await JsonSerializer.DeserializeAsync<ActionRequest>(ctx.Request.Body, SessionJson.Options, ct);
             }
             catch (JsonException ex)
             {

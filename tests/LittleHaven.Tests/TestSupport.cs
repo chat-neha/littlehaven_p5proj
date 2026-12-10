@@ -30,6 +30,16 @@ public sealed class GameHost : WebApplicationFactory<Program>
         Clock = clock ?? new ManualClock();
     }
 
+    public string DatabasePath => Path.Combine(DataDir, LittleHaven.Api.Storage.SqliteSessionStore.DatabaseFileName);
+
+    /// <summary>Direct connection to the host's SQLite store, for tests that tamper with stored rows.</summary>
+    public Microsoft.Data.Sqlite.SqliteConnection OpenDatabase()
+    {
+        var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabasePath}");
+        connection.Open();
+        return connection;
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Storage:DataDirectory", DataDir);

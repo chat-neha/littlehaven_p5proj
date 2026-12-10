@@ -8,7 +8,7 @@ session.
 > **Integration status (requirements §13.2).** Little Haven is a separate game artefact. Its farming/restoration
 > action contract (`MOVE, PLANT, WATER, CHOP, REPLANT, MINE, HARVEST, SELL, TALK, REPAIR, BUY_MILK, FEED_CAT` +
 > hints) is **not** proven compatible with the supplied Week 5 treasure-hunt harness. Storage sits behind
-> `ISessionStore` (a durable JSON-file store by default) so a facilitator-approved adapter over the supplied
+> `ISessionStore` (a SQLite store by default) so a facilitator-approved adapter over the supplied
 > storage can be swapped in without touching game rules. Do not claim P5 integration until that adapter exists.
 
 ## Controls
@@ -70,20 +70,20 @@ dotnet run --project src/LittleHaven.Api --no-launch-profile --urls http://local
 dotnet test
 ```
 
-There are 25 xUnit tests. They host the real API in memory (`WebApplicationFactory`) with a manual clock and a temp
-storage directory, and drive it over HTTP with a scripted player that walks real corridors. They cover the quest gate,
+There are 27 xUnit tests. They host the real API in memory (`WebApplicationFactory`) with a manual clock and a temp
+SQLite database, and drive it over HTTP with a scripted player that walks real corridors. They cover the quest gate,
 intro gate, exact 120 s / 300 s crop timers, harvest without coins, shop-only coins, forest-only seeds, stone
 cooldown, flower regrowth, the first-sale checklist, the full story with NPC order and exact repair costs, cat
 lock / 3 feeds / gentle hunger, hint success/validation/timeout without mutation, malformed and blocked moves,
-replay protection, concurrent sells, unknown sessions, restart persistence, and v1-to-v2 migration.
+replay protection, concurrent sells, unknown sessions, restart persistence, v1-to-v2 migration, and importing legacy JSON saves into SQLite.
 
 ## Architecture
 
 ```
 Browser (wwwroot/js)          ASP.NET Core API                         Storage
  main.js   input/HUD/loop  ->  Api/GameEndpoints.cs  (HTTP + errors) -> Storage/ISessionStore
- render.js canvas drawing      GameService.cs (per-session lock,        JsonFileSessionStore (atomic
- sprites.js pixel sprites        load -> apply on copy -> save)           temp-file + rename writes)
+ render.js canvas drawing      GameService.cs (per-session lock,        SqliteSessionStore (one row per
+ sprites.js pixel sprites        load -> apply on copy -> save)           session, atomic upsert)
  intro.js  cinematic           Game/GameEngine.cs (all rules)           SessionMigrator (v1 -> v2)
  audio.js  WebAudio ambience   Game/World.cs (map geometry, collision)
  api.js    serial action queue Game/StateView.cs (GET response)
@@ -92,7 +92,7 @@ Browser (wwwroot/js)          ASP.NET Core API                         Storage
 ```
 
 * The client fetches map geometry from `GET /api/world`, so it renders and predicts collisions against the same data the server validates.
-* Every action runs on a copy of the stored session. A rejection throws before anything is saved, so stored state is unchanged. Success saves the copy atomically. A per-session semaphore serialises actions, so sales and repairs can't race.
+* Every action runs on a copy of the stored session. A rejection throws before anything is saved, so stored state is unchanged. Success saves the copy in one atomic upsert. A per-session semaphore serialises actions, so sales and repairs can't race.
 * Every non-MOVE `actionId` is recorded. Replaying one returns `409 DUPLICATE_ACTION`.
 * Timers are evaluated against persisted UTC timestamps and server time. The client countdown is display-only, corrected by `serverTime` skew.
 
@@ -140,9 +140,10 @@ payload and `timeout` never answers within `Hints:TimeoutMs` (800 ms). In both c
 
 ## Storage, migrations, new game vs reset
 
-* One JSON document per session in `Storage:DataDirectory` (default `src/LittleHaven.Api/App_Data/sessions`; `/data/sessions` in the container). Writes go to a temp file and are then renamed over the original.
+* Sessions live in a SQLite database, `littlehaven.db`, inside `Storage:DataDirectory` (default `src/LittleHaven.Api/App_Data/sessions`; `/data/sessions` in the container). Table `sessions` has one row per session: `session_id`, `schema_version`, the session's JSON `document`, `created_at`, `updated_at`, and `save_seq` (save order, used for Continue). Each save is a single upsert, and the database runs in WAL mode.
+* On startup, old-style `<sessionId>.json` files in the same directory (from the earlier JSON-file store) are imported once. Rows that already exist are never overwritten, and the JSON files are left in place, untouched.
 * `schemaVersion` is migrated forward on load by `SessionMigrator`. v1 → v2 adds the cat block, milk inventory and the milk stat, and unlocks the cat if the bakery was already repaired. Newer-than-server documents are refused.
-* **New Game** creates another session file and never deletes any. **Reset** means pointing `Storage:DataDirectory` at an empty directory. Do not delete retained storage during a release or restore.
+* **New Game** adds another row and never deletes any. **Reset** means pointing `Storage:DataDirectory` at an empty directory. Do not delete retained storage during a release or restore.
 * Restart check: note a session id, stop the server, start it again, then `GET /api/sessions/{id}`. The same coins, inventory, quest, repairs, and plot `plantedAt`/`wateredAt` come back, and timers keep running from the stored timestamps.
 
 ## Observability and diagnosis

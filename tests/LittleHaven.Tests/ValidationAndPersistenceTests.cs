@@ -153,19 +153,69 @@ public sealed class ValidationAndPersistenceTests : IDisposable
     }
 
     [Fact]
-    public async Task StoredVersionOneFileLoadsThroughTheApi()
+    public async Task StoredVersionOneRowLoadsThroughTheApi()
     {
         var p = await Player.NewAsync(http);
-        var path = Path.Combine(host.DataDir, p.Id + ".json");
-        var doc = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
-        doc["schemaVersion"] = 1;
-        doc.Remove("cat");
-        doc["inventory"]!.AsObject().Remove("milk");
-        await File.WriteAllTextAsync(path, doc.ToJsonString());
+        await using var db = host.OpenDatabase();
+        await using (var read = db.CreateCommand())
+        {
+            read.CommandText = "SELECT document FROM sessions WHERE session_id = $id;";
+            read.Parameters.AddWithValue("$id", p.Id);
+            var doc = JsonNode.Parse((string)(await read.ExecuteScalarAsync())!)!.AsObject();
+            doc["schemaVersion"] = 1;
+            doc.Remove("cat");
+            doc["inventory"]!.AsObject().Remove("milk");
+
+            await using var write = db.CreateCommand();
+            write.CommandText = "UPDATE sessions SET document = $doc, schema_version = 1 WHERE session_id = $id;";
+            write.Parameters.AddWithValue("$doc", doc.ToJsonString());
+            write.Parameters.AddWithValue("$id", p.Id);
+            Assert.Equal(1, await write.ExecuteNonQueryAsync());
+        }
 
         var s = await p.Get();
         Assert.Equal(SessionMigrator.CurrentVersion, s.Int("schemaVersion"));
         Assert.False(s.Bool("cat.unlocked"));
         Assert.Equal(0, s.Int("inventory.milk"));
+    }
+
+    [Fact]
+    public async Task LegacyJsonSessionFilesAreImportedIntoSqliteAndKept()
+    {
+        // Produce a real session document, then drop it into a fresh data directory as an old-style JSON save.
+        var source = await Player.NewAsync(http);
+        JsonObject doc;
+        await using (var db = host.OpenDatabase())
+        await using (var read = db.CreateCommand())
+        {
+            read.CommandText = "SELECT document FROM sessions WHERE session_id = $id;";
+            read.Parameters.AddWithValue("$id", source.Id);
+            doc = JsonNode.Parse((string)(await read.ExecuteScalarAsync())!)!.AsObject();
+        }
+        var legacyId = new string('c', 32);
+        doc["sessionId"] = legacyId;
+        doc["schemaVersion"] = 1;
+        doc.Remove("cat");
+
+        var dir = Path.Combine(Path.GetTempPath(), "littlehaven-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var legacyFile = Path.Combine(dir, legacyId + ".json");
+        await File.WriteAllTextAsync(legacyFile, doc.ToJsonString());
+
+        using (var first = new GameHost(dir))
+        {
+            var c = first.CreateClient();
+            var s = await new Player(c, legacyId).Get();
+            Assert.Equal(SessionMigrator.CurrentVersion, s.Int("schemaVersion"));
+            Assert.Equal(legacyId, (await Player.Read(await c.GetAsync("/api/sessions/latest"))).Body.Str("sessionId"));
+        }
+        Assert.True(File.Exists(legacyFile)); // the import never deletes the original
+
+        // A second start does not re-import over progress made in SQLite.
+        using var second = new GameHost(dir);
+        var again = new Player(second.CreateClient(), legacyId);
+        (await again.Act(new { type = "MOVE", x = 20, y = 234 })).Ok();
+        using var third = new GameHost(dir);
+        Assert.Equal(20, (await new Player(third.CreateClient(), legacyId).Get())["playerPosition"]!["x"]!.GetValue<double>());
     }
 }

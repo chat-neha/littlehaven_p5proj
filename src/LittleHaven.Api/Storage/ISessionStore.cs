@@ -3,7 +3,7 @@ using LittleHaven.Api.Game;
 namespace LittleHaven.Api.Storage;
 
 /// <summary>
-/// Persistence boundary. The default implementation is a durable file store; replace it with an adapter over the
+/// Persistence boundary. The default implementation is a SQLite store; replace it with an adapter over the
 /// supplied Week 5 storage without touching game rules.
 /// </summary>
 public interface ISessionStore

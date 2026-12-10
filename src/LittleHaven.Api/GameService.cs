@@ -20,7 +20,7 @@ public sealed class GameService(ISessionStore store, GameEngine engine, TimeProv
 
     public static void ValidateId(string id)
     {
-        if (!JsonFileSessionStore.SessionIdPattern().IsMatch(id))
+        if (!SessionJson.SessionIdPattern().IsMatch(id))
             throw new GameRuleException(400, "INVALID_SESSION_ID", "Session ids are 32 lowercase hex characters.");
     }
 
@@ -106,5 +106,5 @@ public sealed class GameService(ISessionStore store, GameEngine engine, TimeProv
     }
 
     private static GameSession Clone(GameSession s) =>
-        JsonSerializer.Deserialize<GameSession>(JsonSerializer.Serialize(s, JsonFileSessionStore.Json), JsonFileSessionStore.Json)!;
+        JsonSerializer.Deserialize<GameSession>(JsonSerializer.Serialize(s, SessionJson.Options), SessionJson.Options)!;
 }

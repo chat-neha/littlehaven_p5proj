@@ -25,7 +25,7 @@ builder.Services.AddSingleton<ISessionStore>(sp =>
 {
     var dir = builder.Configuration["Storage:DataDirectory"];
     if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "sessions");
-    return new JsonFileSessionStore(dir, sp.GetRequiredService<ILogger<JsonFileSessionStore>>());
+    return new SqliteSessionStore(dir, sp.GetRequiredService<ILogger<SqliteSessionStore>>());
 });
 builder.Services.AddSingleton<GameEngine>();
 builder.Services.AddSingleton<GameService>();
