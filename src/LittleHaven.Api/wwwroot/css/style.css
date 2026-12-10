@@ -16,7 +16,7 @@ button.primary { background: #9fd07a; box-shadow: inset -1px -1px 0 #6a9a4a, ins
 
 #hud { position: absolute; inset: 0; pointer-events: none; }
 #hud button, #hud .panel { pointer-events: auto; }
-#quest { position: absolute; top: 6px; left: 6px; width: 190px; line-height: 1.35; cursor: pointer; transition: opacity 0.3s; }
+#quest { position: absolute; bottom: 6px; left: 6px; width: 190px; line-height: 1.35; cursor: pointer; transition: opacity 0.3s; }
 #quest .qtoggle { float: right; font-size: 6px; color: #8a6a48; }
 #quest .qt { font-weight: bold; font-size: 7.5px; color: #6a3a1c; }
 #quest .qo { margin: 2px 0; }
