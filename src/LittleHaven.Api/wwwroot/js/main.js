@@ -4,6 +4,10 @@ import { Api, ApiError } from './api.js';
 import { initSprites, buildCharacter, buildCat, PEOPLE, ICONS } from './sprites.js';
 import * as R from './render.js';
 import { Cinematic, INTRO_SCENES } from './intro.js';
+import { FARM_BOX, farmTarget, drawFarmField, drawCropPlot } from './farm.js';
+import { drawForestWater } from './forest-ground.js';
+import { forestDecorItems } from './forest-decor.js';
+import { updateForestLife, drawForestLife } from './forest-life.js';
 import { Audio } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -39,7 +43,7 @@ const G = {
   dialogQueue: [], pendingEnding: false, modal: null, target: null, t: 0,
   objById: {}, chars: null, catSprites: null, cinematic: null, promptText: '',
   questExpanded: false, holdQuest: false, afterDialogue: [],
-  life: 0, lifeLevel: -1, audioLife: -1, pendingLevelUp: 0, 
+  life: 0, farm: -1, lifeLevel: -1, audioLife: -1, pendingLevelUp: 0, 
   butterflies: [], birds: [], grass: [],
   wcanvas: null, wctx: null, buf: null, bctx: null, tmp: null, tctx: null, lushMask: null,
 };
@@ -189,6 +193,7 @@ function droplets(x, y) { for (let i = 0; i < 8; i++) G.particles.push({ kind: '
 
 function ambient(dt) {
   const st = G.state, lvl = Math.max(0, G.lifeLevel);
+  updateForestLife(dt, G); // forest-life.js
   // falling leaves: at first they never leave the forest; later they drift down over the whole village
   if (Math.random() < dt * (0.6 + lvl * 0.35)) G.particles.push({ kind: 'leaf', x: Math.random() * 640, y: -4, vx: 8 + Math.random() * 6, vy: 10 + Math.random() * 8, life: 30, color: Math.random() < 0.5 ? '#6fae4f' : '#c8a040', ph: Math.random() * 6, maxY: lvl >= 1 ? 490 : 100 + Math.random() * 20 });
   // level 0: still, dusty air. level 1+: dandelion fluff. level 4: blossom petals everywhere
@@ -767,6 +772,11 @@ function updateLife(dt) {
   const target = lvl / 4;
   if (G.life < target) G.life = Math.min(target, G.life + dt * 0.06); // a slow ~4 s wash of colour per level
   else if (G.life > target) G.life = Math.max(target, G.life - dt * 0.5);
+  // The farm recovers on its own, ahead of the village: sowing and watering bring its colour back gradually.
+  const ft = Math.max(farmTarget(G.state), lvl / 4);
+  if (G.farm < 0) G.farm = ft;
+  else if (G.farm < ft) G.farm = Math.min(ft, G.farm + dt * 0.05); // ~6 s for the first watering's step
+  else if (G.farm > ft) G.farm = Math.max(ft, G.farm - dt * 0.02);
   if (Math.abs(G.life - G.audioLife) > 0.01) { G.audioLife = G.life; audio.setLife(G.life); }
 }
 
@@ -805,6 +815,8 @@ function initBuffers() {
     for (let x = 0; x < 640; x++) if ((BAYER[y % 4][x % 4] + 0.5) / 16 < d) mx.fillRect(x, y, 1, 1);
   }
   G.lushMask = m;
+  G.fcanvas = document.createElement('canvas'); G.fcanvas.width = FARM_BOX.w; G.fcanvas.height = FARM_BOX.h;
+  G.fctx = G.fcanvas.getContext('2d'); G.fctx.imageSmoothingEnabled = false;
 }
 const gradeFilter = (v) =>
   `saturate(${(0.18 + 0.82 * v).toFixed(3)}) sepia(${(0.55 * (1 - v)).toFixed(3)}) brightness(${(0.92 + 0.08 * v).toFixed(3)}) contrast(${(0.88 + 0.12 * v).toFixed(3)})`;
@@ -826,6 +838,26 @@ function flushGraded() {
   bc.clearRect(0, 0, 640, 480);
 }
 
+// The farm has its own colour grade (G.farm, never below the village's), applied straight onto the world frame.
+// The field and the crops are graded separately so the plants stay a little brighter than the soil around them.
+function drawFarm(t) {
+  const s = G.state, B = FARM_BOX, fc = G.fctx, wc = G.wctx;
+  const F = Math.max(G.farm, G.life), plots = G.world.objects.filter(o => o.type === 'plot');
+  const layer = (v, draw) => {
+    fc.clearRect(0, 0, B.w, B.h);
+    fc.save(); fc.translate(-B.x, -B.y); draw(fc); fc.restore();
+    if (FILTER_OK && v < 0.995) wc.filter = gradeFilter(v);
+    wc.drawImage(G.fcanvas, B.x, B.y); wc.filter = 'none';
+  };
+  layer(F, c => drawFarmField(c, F, t, plots));
+  layer(Math.min(1, F + 0.3), c => {
+    for (const o of plots) {
+      const p = s.plots.find(x => x.id === o.id);
+      drawCropPlot(c, o, { ...p, status: liveStatus(p) }, progress(p, s.growSeconds[p.cropType]), t);
+    }
+  });
+}
+
 // ---------------- drawing ----------------
 function drawWorld() {
   const s = G.state, t = G.t, L = G.life, lvl = G.lifeLevel;
@@ -833,12 +865,9 @@ function drawWorld() {
   const wc = G.wctx, gc = grade ? G.bctx : wc;
   const objs = G.world.objects;
   gc.drawImage(G.terrain, 0, 0);
-  for (const o of objs) {
-    if (o.type === 'plot') {
-      const p = s.plots.find(x => x.id === o.id);
-      R.drawCrop(gc, o, { ...p, status: liveStatus(p) }, progress(p, s.growSeconds[p.cropType]));
-    }
-  }
+  drawForestWater(gc, G.world, t); // forest-ground.js: animated pond water
+  if (grade) flushGraded();
+  drawFarm(t);
   BEDS.forEach(([x, y], i) => R.drawFlowerBed(gc, x, y, lvl >= 4 ? 4 : Math.max(0, lvl - (i % 2)), t, L, i));
 
   const list = []; // [sortY, draw(ctx), graded]
@@ -858,6 +887,7 @@ function drawWorld() {
         break;
     }
   }
+  for (const d of forestDecorItems(G.world)) add(d.y, c => d.draw(c, t)); // forest-decor.js: depth-sorted scenery
   LAMPS.forEach(([lx, ly], i) => add(ly, c => R.drawLamp(c, lx, ly, t, lvl > i)));
   BUSHES.forEach(([x, y], i) => add(y, c => R.drawBush(c, x, y, lvl >= 4 ? 4 : Math.max(0, lvl - (i % 3 === 1 ? 1 : 0)), t, L, i)));
   for (const [x, y, i] of G.grass) add(y, c => R.drawTallGrass(c, x, y, t, L, i));
@@ -882,6 +912,7 @@ function drawWorld() {
     else { flushGraded(); fn(wc); }
   }
   if (grade) flushGraded();
+  drawForestLife(wc, t, G); // forest-life.js: critters and sparkle, drawn over the world
 
   // timers near the player
   const near = (o) => Math.hypot(o.x - p.x, o.y - p.y) < 70;
@@ -1059,10 +1090,9 @@ async function newGame() {
 
 function enterSession(s) {
   G.sessionId = s.sessionId;
-  history.replaceState(null, '', `?session=${s.sessionId}`);
   G.dialogQueue = []; $('#dialogue').classList.add('hidden');
   G.modal = null; $('#modal').classList.add('hidden');
-  G.lifeLevel = -1; G.pendingLevelUp = 0; G.butterflies = []; G.birds = [];
+  G.lifeLevel = -1; G.farm = -1; G.pendingLevelUp = 0; G.butterflies = []; G.birds = [];
   applyState(s, true);
   $('#title').classList.add('hidden');
   if (!s.introComplete) startIntro();
@@ -1108,11 +1138,8 @@ async function boot() {
   initBuffers(); buildDecor();
   G.cows = [{ x: 205, y: 452, min: 200, max: 258 }, { x: 240, y: 460, min: 200, max: 258 }, { x: 372, y: 455, min: 364, max: 424 }]
     .map(c => ({ ...c, vx: 0, wait: Math.random() * 3, flip: false }));
-  const id = new URLSearchParams(location.search).get('session');
-  if (id) {
-    try { enterSession(await api.get(id)); return; }
-    catch { toast('That saved session could not be found.', 'warn'); }
-  }
+  // Every visit starts on the home screen (Continue resumes the latest save), even if the URL names a session.
+  if (location.search) history.replaceState(null, '', location.pathname);
   showTitle();
 }
 

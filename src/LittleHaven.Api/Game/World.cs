@@ -11,6 +11,9 @@ public sealed record WorldObject(
 
 public sealed record Zone(string Kind, Rect Area);
 
+/// <summary>Non-interactable scenery (forest decor). Kind: pine, roundtree, boulder, stump, log. (X, Y) is the base/feet point.</summary>
+public sealed record Prop(string Kind, double X, double Y);
+
 /// <summary>
 /// The single scroll-free map of Willowmere (40x30 tiles of 16px). Shared with the browser via GET /api/world,
 /// so the client renders exactly the geometry the server validates against.
@@ -30,7 +33,6 @@ public static class World
     public static Rect PlayerBox(double x, double y) => new(x - 5, y - 6, 10, 6);
 
     public static readonly IReadOnlyList<WorldObject> Objects = BuildObjects();
-    public static readonly IReadOnlyList<Rect> Solids = BuildSolids();
     public static readonly IReadOnlyList<Zone> Zones =
     [
         new("forest", new Rect(0, 0, Width, 112)),
@@ -46,7 +48,31 @@ public static class World
         new("path", new Rect(84, 408, 16, 6)),
         new("path", new Rect(312, 408, 16, 6)),
         new("path", new Rect(532, 408, 16, 6)),
+        // small forest ponds (solid: the player walks around them)
+        new("pond", new Rect(184, 66, 50, 30)),
+        new("pond", new Rect(404, 30, 34, 20)),
+        new("pond", new Rect(590, 58, 42, 34)),
     ];
+
+    /// <summary>
+    /// Forest scenery that cannot be interacted with. Placed clear of every tree/stone/flower interaction spot and the ponds;
+    /// trunks and boulders get small solid footprints so they read as real objects.
+    /// </summary>
+    public static readonly IReadOnlyList<Prop> Props =
+    [
+        // back row of pines along the dense forest edge
+        new("pine", 20, 26), new("pine", 176, 26), new("pine", 212, 26), new("pine", 250, 26), new("pine", 290, 26),
+        new("pine", 352, 26), new("pine", 394, 26), new("pine", 440, 26), new("pine", 488, 26), new("pine", 536, 26),
+        new("pine", 584, 26), new("pine", 624, 26),
+        // a few round trees of other species, boulders, stumps and a fallen log
+        new("roundtree", 172, 42), new("roundtree", 18, 100), new("roundtree", 244, 104), new("roundtree", 396, 104),
+        new("boulder", 300, 96), new("boulder", 424, 72),
+        new("stump", 164, 100), new("stump", 226, 42),
+        new("log", 448, 106),
+    ];
+
+    // Declared after Zones and Props: static fields initialise in order, and the solids are built from both.
+    public static readonly IReadOnlyList<Rect> Solids = BuildSolids();
 
     public static WorldObject? Find(string id) => Objects.FirstOrDefault(o => o.Id == id);
 
@@ -134,6 +160,15 @@ public static class World
             new(196, 446, 84, 30), // cow pen west
             new(360, 446, 84, 30), // cow pen east
         };
+        foreach (var z in Zones.Where(z => z.Kind == "pond")) solids.Add(z.Area);
+        foreach (var p in Props)
+            solids.Add(p.Kind switch
+            {
+                "boulder" => new Rect(p.X - 7, p.Y - 6, 14, 5),
+                "stump" => new Rect(p.X - 4, p.Y - 4, 8, 3),
+                "log" => new Rect(p.X - 9, p.Y - 4, 18, 4),
+                _ => new Rect(p.X - 3, p.Y - 5, 6, 4), // tree trunks
+            });
         foreach (var o in BuildObjects())
         {
             if (o.Type == "tree") solids.Add(new Rect(o.X - 4, o.Y - 7, 8, 6));

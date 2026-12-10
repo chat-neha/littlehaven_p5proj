@@ -25,6 +25,7 @@ public static class GameEndpoints
             objects = World.Objects,
             solids = World.Solids,
             zones = World.Zones,
+            props = World.Props,
         }));
 
         api.MapPost("/sessions", (GameService game, HttpContext ctx, CancellationToken ct) => Handle(ctx, async () =>

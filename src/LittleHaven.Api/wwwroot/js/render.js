@@ -1,5 +1,7 @@
 // Procedural pixel-art renderer for Willowmere. All geometry comes from GET /api/world.
 import { ICONS, drawText, textWidth } from './sprites.js';
+import { paintForestGround, paintForestEdge } from './forest-ground.js';
+import { paintForestScatter } from './forest-decor.js';
 
 export const C = {
   grass: '#7fb04f', grassDark: '#6e9e43', grassLight: '#93c25e',
@@ -62,17 +64,7 @@ export function renderTerrain(world) {
   for (const z of world.zones) {
     const { x, y, w, h } = z.area;
     if (z.kind === 'forest') {
-      ctx.fillStyle = C.forest; ctx.fillRect(x, y, w, h);
-      for (let i = 0; i < 700; i++) {
-        ctx.fillStyle = r() < 0.6 ? C.forestDark : '#6a9c4a';
-        ctx.fillRect(x + Math.floor(r() * w), y + Math.floor(r() * h), 1, 1 + Math.floor(r() * 2));
-      }
-      // ferns & mushrooms
-      for (let i = 0; i < 26; i++) {
-        const fx = x + 8 + Math.floor(r() * (w - 16)), fy = y + 24 + Math.floor(r() * (h - 30));
-        if (r() < 0.8) { ctx.fillStyle = '#3f6e2e'; ctx.fillRect(fx, fy, 1, 3); ctx.fillRect(fx - 1, fy + 1, 1, 1); ctx.fillRect(fx + 1, fy + 1, 1, 1); }
-        else { ctx.fillStyle = '#e0dccc'; ctx.fillRect(fx, fy + 1, 1, 2); ctx.fillStyle = '#c8503a'; ctx.fillRect(fx - 1, fy, 3, 1); }
-      }
+      paintForestGround(ctx, world, z.area); // forest-ground.js: grass, trails, pond banks
     } else if (z.kind === 'path') {
       ctx.fillStyle = C.path; ctx.fillRect(x, y, w, h);
       ctx.fillStyle = C.pathEdge;
@@ -102,13 +94,7 @@ export function renderTerrain(world) {
       }
       ctx.fillStyle = '#b09f7c'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1);
     } else if (z.kind === 'soil') {
-      ctx.fillStyle = '#9c6c44'; ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = '#8a5c38';
-      for (let yy = y + 2; yy < y + h; yy += 4) ctx.fillRect(x + 2, yy, w - 4, 1);
-      // fence
-      ctx.fillStyle = '#8a6040';
-      ctx.fillRect(x - 2, y - 2, w + 4, 1); ctx.fillRect(x - 2, y + h + 1, w + 4, 1);
-      for (let xx = x - 2; xx <= x + w + 2; xx += 12) { ctx.fillStyle = '#6a4428'; ctx.fillRect(xx, y - 4, 2, 4); ctx.fillRect(xx, y + h - 1, 2, 4); }
+      ctx.fillStyle = '#9c6c44'; ctx.fillRect(x, y, w, h); // the field itself (furrows, fence, crops) is drawn live by farm.js
     } else if (z.kind === 'meadow') {
       ctx.fillStyle = '#8cbf5a'; ctx.fillRect(x, y, w, h);
       for (let i = 0; i < 160; i++) {
@@ -117,13 +103,8 @@ export function renderTerrain(world) {
       }
     }
   }
-  // dense forest edge along the top
-  for (let xx = -8; xx < c.width + 8; xx += 14) {
-    const yy = 6 + Math.floor(r() * 5);
-    blob(ctx, xx, yy, 11, '#3a6a2c');
-    blob(ctx, xx - 2, yy - 2, 7, '#4c7f38');
-    blob(ctx, xx - 3, yy - 4, 3, '#5f9444');
-  }
+  paintForestEdge(ctx, world);        // forest-ground.js: the dense tree line along the top
+  paintForestScatter(ctx, world);     // forest-decor.js: flat ground details (ferns, mushrooms, moss, pebbles)
   // cow pens
   for (const px of [196, 360]) fence(ctx, px, 446, 84, 30);
   // village entrance arch on the west street
@@ -148,103 +129,223 @@ export function drawShadow(ctx, x, y, w) {
   ctx.fillRect(Math.round(x - w / 2 + 1), Math.round(y - 2), w - 2, 4);
 }
 
+// Shared "interactable" cue: a small four-point glint, staggered per object (period 5s, visible ~0.7s).
+function glint(ctx, gx, gy, seed, ts, color = '#fffbd0') {
+  const per = 5, ph = ((ts + seed * 0.731) % per + per) % per;
+  if (ph > 0.7) return;
+  const k = ph / 0.7, s = k < 0.5 ? k * 2 : (1 - k) * 2; // 0..1..0
+  const a = Math.round(s * 2);
+  ctx.fillStyle = color;
+  ctx.fillRect(gx, gy, 1, 1);
+  if (a >= 1) { ctx.fillRect(gx - 1, gy, 1, 1); ctx.fillRect(gx + 1, gy, 1, 1); ctx.fillRect(gx, gy - 1, 1, 1); ctx.fillRect(gx, gy + 1, 1, 1); }
+  if (a >= 2) { ctx.fillRect(gx - 2, gy, 1, 1); ctx.fillRect(gx + 2, gy, 1, 1); ctx.fillRect(gx, gy - 2, 1, 1); ctx.fillRect(gx, gy + 2, 1, 1); }
+}
+const OAK_OUT = '#1e2e16';
+function oakBlobs(ctx, x, y, list, grow, color) {
+  for (const [dx, dy, r] of list) blob(ctx, x + dx, y + dy, r + grow, color);
+}
+
 export function drawTree(ctx, o, status, progress, t, life = 1) {
   const x = o.x, y = o.y;
   if (status === 'mature') {
-    drawShadow(ctx, x, y, 18);
-    ctx.fillStyle = C.trunkDark; ctx.fillRect(x - 3, y - 12, 6, 12);
-    ctx.fillStyle = C.trunk; ctx.fillRect(x - 2, y - 12, 3, 12);
-    const sway = Math.round(Math.sin(t * 1.3 + x) * 1.4 * life);
-    blob(ctx, x + sway, y - 20, 11, '#386a2a');
-    blob(ctx, x + sway - 1, y - 22, 9, C.leaf);
-    blob(ctx, x + sway - 3, y - 25, 5, C.leafMid);
-    blob(ctx, x + sway - 4, y - 27, 2, C.leafLight);
+    drawShadow(ctx, x, y, 22);
+    // roots + trunk (outlined)
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 5, y - 2, 11, 3); ctx.fillRect(x - 4, y - 14, 9, 13);
+    ctx.fillStyle = '#7a4e2c'; ctx.fillRect(x - 3, y - 14, 7, 12); ctx.fillRect(x - 4, y - 2, 9, 1);
+    ctx.fillStyle = '#5a3820'; ctx.fillRect(x + 2, y - 14, 2, 12); ctx.fillRect(x + 3, y - 2, 2, 1);
+    ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x - 3, y - 14, 1, 11); // lit edge
+    // bark texture
+    ctx.fillStyle = '#4a2c18';
+    ctx.fillRect(x - 1, y - 12, 1, 3); ctx.fillRect(x + 1, y - 8, 1, 4); ctx.fillRect(x - 2, y - 5, 1, 3); ctx.fillRect(x, y - 4, 1, 2);
+    ctx.fillStyle = '#a97a48'; ctx.fillRect(x, y - 11, 1, 2); ctx.fillRect(x - 2, y - 9, 1, 1);
+    // axe notch: a wedge cut into the left side of the trunk, pale wood inside
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 4, y - 8, 4, 4);
+    ctx.fillStyle = '#e8cf9c'; ctx.fillRect(x - 3, y - 7, 3, 2);
+    ctx.fillStyle = '#b8935c'; ctx.fillRect(x - 2, y - 5, 2, 1);
+    ctx.fillStyle = '#7a4e2c'; ctx.fillRect(x - 4, y - 8, 1, 1);
+    // fallen wood chips
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 8, y, 3, 2);
+    ctx.fillStyle = '#e8cf9c'; ctx.fillRect(x - 7, y, 2, 1); ctx.fillStyle = '#b8935c'; ctx.fillRect(x - 6, y + 1, 1, 1);
+    ctx.fillStyle = '#e8cf9c'; ctx.fillRect(x - 10, y - 1, 1, 1);
+    // canopy: three-tone oak, lobed
+    const sway = Math.round(Math.sin(t * 1.3 + x) * 1.2 * life);
+    const cx = x + sway;
+    const L = [[-7, -19, 6], [7, -19, 6], [0, -25, 7], [0, -18, 8], [-4, -23, 6], [4, -23, 6]];
+    oakBlobs(ctx, cx, y, L, 1, OAK_OUT);
+    oakBlobs(ctx, cx, y, L, 0, '#2d6a30');
+    oakBlobs(ctx, cx - 1, y - 1, [[-7, -19, 4], [0, -25, 5], [-3, -21, 5], [5, -22, 3]], 0, '#4a9a3c');
+    oakBlobs(ctx, cx - 2, y - 2, [[-4, -25, 2], [-8, -21, 2], [1, -28, 2], [4, -25, 1]], 0, '#8fd05a');
+    ctx.fillStyle = '#1f4a26';
+    ctx.fillRect(cx - 6, y - 13, 3, 1); ctx.fillRect(cx + 2, y - 12, 4, 1); ctx.fillRect(cx - 1, y - 15, 2, 1); ctx.fillRect(cx + 7, y - 17, 2, 1);
+    ctx.fillStyle = '#b6e87a';
+    ctx.fillRect(cx - 5, y - 27, 1, 1); ctx.fillRect(cx + 2, y - 29, 1, 1); ctx.fillRect(cx - 9, y - 22, 1, 1); ctx.fillRect(cx + 1, y - 24, 1, 1);
+    glint(ctx, cx + 6, y - 27, x * 0.37 + y * 0.11, t);
   } else if (status === 'empty') {
-    ctx.fillStyle = '#6a4a2c'; ctx.fillRect(x - 4, y - 4, 8, 3);
-    ctx.fillStyle = '#8a6440'; ctx.fillRect(x - 3, y - 5, 6, 2);
-    ctx.fillStyle = '#c9a77a'; ctx.fillRect(x - 2, y - 5, 4, 1);
+    drawShadow(ctx, x, y, 14);
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 6, y - 3, 13, 4); ctx.fillRect(x - 5, y - 8, 11, 6);
+    ctx.fillStyle = '#6a4222'; ctx.fillRect(x - 5, y - 3, 11, 3); ctx.fillRect(x - 4, y - 5, 9, 2);
+    ctx.fillStyle = '#4a2c18'; ctx.fillRect(x + 2, y - 5, 3, 3); ctx.fillRect(x - 5, y - 1, 11, 1);
+    ctx.fillStyle = '#e8cf9c'; ctx.fillRect(x - 4, y - 7, 9, 3);
+    ctx.fillStyle = '#c9a56c'; ctx.fillRect(x - 3, y - 6, 7, 1); ctx.fillRect(x - 1, y - 7, 3, 1);
+    ctx.fillStyle = '#a07a44'; ctx.fillRect(x, y - 6, 1, 1);
+    ctx.fillStyle = '#4f8a3a'; ctx.fillRect(x + 5, y - 2, 1, 2); ctx.fillRect(x + 6, y - 1, 1, 1);
   } else if (status === 'planted') {
-    ctx.fillStyle = C.soilDark; ctx.fillRect(x - 5, y - 4, 10, 4);
-    ctx.fillStyle = '#c89b5a'; ctx.fillRect(x - 1, y - 5, 2, 2);
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 6, y - 5, 12, 6); ctx.fillRect(x - 5, y - 6, 10, 1);
+    ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 5, y - 5, 10, 5); ctx.fillRect(x - 4, y - 6, 8, 1);
+    ctx.fillStyle = '#9a6a40'; ctx.fillRect(x - 4, y - 6, 4, 1); ctx.fillRect(x - 5, y - 5, 2, 1);
+    ctx.fillStyle = '#5a3820'; ctx.fillRect(x - 5, y - 1, 10, 1); ctx.fillRect(x + 2, y - 4, 2, 1);
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 2, y - 7, 4, 3);
+    ctx.fillStyle = '#d8aa5a'; ctx.fillRect(x - 1, y - 6, 2, 1); ctx.fillStyle = '#a87a3a'; ctx.fillRect(x - 1, y - 5, 2, 1);
   } else {
     // growing sapling: height grows with progress
-    ctx.fillStyle = C.soilWet; ctx.fillRect(x - 5, y - 4, 10, 4);
-    const hgt = 4 + Math.floor(progress * 10);
-    ctx.fillStyle = '#5a7a2c'; ctx.fillRect(x, y - 4 - hgt, 1, hgt);
-    blob(ctx, x - 2, y - 4 - hgt, 2, C.leafMid);
-    blob(ctx, x + 2, y - 3 - hgt, 2, C.leaf);
-    if (progress > 0.5) blob(ctx, x, y - 6 - hgt, 3, C.leafMid);
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 6, y - 5, 12, 6);
+    ctx.fillStyle = '#5a3820'; ctx.fillRect(x - 5, y - 5, 10, 5);
+    ctx.fillStyle = '#6e4628'; ctx.fillRect(x - 4, y - 5, 4, 1);
+    const hgt = 4 + Math.floor(progress * 11);
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 1, y - 5 - hgt, 3, hgt);
+    ctx.fillStyle = '#6a8a34'; ctx.fillRect(x, y - 5 - hgt, 1, hgt);
+    const sw = Math.round(Math.sin(t * 1.6 + x) * 0.8);
+    const ly = y - 5 - hgt;
+    blob(ctx, x - 3 + sw, ly + 1, 3, OAK_OUT); blob(ctx, x + 3 + sw, ly, 3, OAK_OUT);
+    blob(ctx, x - 3 + sw, ly + 1, 2, '#3f8a3a'); blob(ctx, x + 3 + sw, ly, 2, '#4a9a3c');
+    ctx.fillStyle = '#8fd05a'; ctx.fillRect(x - 4 + sw, ly, 1, 1); ctx.fillRect(x + 2 + sw, ly - 1, 1, 1);
+    if (progress > 0.5) {
+      blob(ctx, x + sw, ly - 3, 4, OAK_OUT); blob(ctx, x + sw, ly - 3, 3, '#4a9a3c'); blob(ctx, x + sw - 1, ly - 4, 1, '#8fd05a');
+    }
   }
 }
 
 export function drawStone(ctx, o, available) {
   const x = o.x, y = o.y;
+  const ts = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   if (available) {
-    drawShadow(ctx, x, y, 16);
-    blob(ctx, x, y - 6, 7, '#5f656b');
-    blob(ctx, x - 1, y - 7, 6, '#9aa0a6');
-    blob(ctx, x - 3, y - 9, 3, '#c9ced2');
-    ctx.fillStyle = '#6f757b'; ctx.fillRect(x + 1, y - 6, 3, 1); ctx.fillRect(x + 2, y - 5, 1, 2);
-  } else {
-    ctx.fillStyle = '#8a9096'; ctx.fillRect(x - 5, y - 3, 3, 2); ctx.fillRect(x + 2, y - 2, 3, 2); ctx.fillRect(x - 1, y - 4, 2, 2);
-  }
-}
-
-const PETALS = ['#e87aa8', '#f7d35a', '#b28ae0', '#f4f0f0', '#f08a5a', '#e87aa8'];
-export function drawFlowerPatch(ctx, o, status, progress, t, idx, life = 1) {
-  const x = o.x, y = o.y;
-  ctx.fillStyle = status === 'growing' || status === 'planted' ? C.soilWet : '#7a5a38';
-  if (status === 'planted') ctx.fillStyle = C.soilDark;
-  ctx.fillRect(x - 7, y - 4, 14, 5);
-  ctx.fillStyle = '#5e8a3a'; ctx.fillRect(x - 7, y - 4, 14, 1);
-  const spots = [[-4, 0], [0, -2], [4, 0], [-2, 2], [3, 2]];
-  if (status === 'mature') {
-    spots.forEach(([dx, dy], i) => {
-      const sx = x + dx, sy = y - 5 + dy + Math.round(Math.sin(t * 2 + i + x) * 0.9 * life);
-      ctx.fillStyle = '#4f8a3a'; ctx.fillRect(sx, sy, 1, 5);
-      ctx.fillStyle = PETALS[(i + idx) % PETALS.length];
-      ctx.fillRect(sx - 1, sy - 1, 3, 1); ctx.fillRect(sx, sy - 2, 1, 3);
-      ctx.fillStyle = '#f7d35a'; ctx.fillRect(sx, sy - 1, 1, 1);
+    drawShadow(ctx, x, y, 20);
+    // angular rock: [left, right] spans per row, rows y-12 .. y-3
+    const rows = [[-3, 2], [-5, 4], [-7, 6], [-8, 7], [-8, 8], [-9, 8], [-9, 8], [-8, 8], [-8, 7], [-6, 6]];
+    const top = y - 12;
+    ctx.fillStyle = OAK_OUT;
+    rows.forEach(([l, r], i) => ctx.fillRect(x + l - 1, top + i, r - l + 3, 1));
+    ctx.fillRect(x + rows[0][0], top - 1, rows[0][1] - rows[0][0] + 1, 1);
+    ctx.fillRect(x + rows[9][0], y - 2, rows[9][1] - rows[9][0] + 1, 1);
+    rows.forEach(([l, r], i) => {
+      const yy = top + i;
+      ctx.fillStyle = '#6a717a'; ctx.fillRect(x + l, yy, r - l + 1, 1);
+      ctx.fillStyle = '#9aa2ab'; ctx.fillRect(x + l, yy, Math.max(1, Math.floor((r - l) * 0.55)), 1);
+      if (i >= 6) { ctx.fillStyle = '#4e555e'; ctx.fillRect(x + r - 3, yy, 4, 1); }
     });
-  } else if (status === 'planted') {
-    ctx.fillStyle = '#e0b878'; ctx.fillRect(x - 3, y - 3, 1, 1); ctx.fillRect(x + 2, y - 2, 1, 1); ctx.fillRect(x, y - 3, 1, 1);
-  } else if (status === 'growing') {
-    const hgt = 1 + Math.floor(progress * 4);
-    spots.slice(0, 3).forEach(([dx]) => { ctx.fillStyle = '#6fae4f'; ctx.fillRect(x + dx, y - 3 - hgt, 1, hgt); ctx.fillRect(x + dx - 1, y - 3 - hgt, 1, 1); });
+    ctx.fillStyle = '#cfd6dc'; ctx.fillRect(x - 3, top, 4, 1); ctx.fillRect(x - 5, top + 1, 3, 1); ctx.fillRect(x - 7, top + 2, 2, 1);
+    ctx.fillStyle = '#3e444c'; ctx.fillRect(x + 1, top + 3, 1, 3); ctx.fillRect(x + 2, top + 5, 1, 2); ctx.fillRect(x - 5, top + 6, 3, 1);
+    // crystal cluster poking out of the top
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x + 1, top - 4, 4, 5); ctx.fillRect(x + 2, top - 5, 2, 1);
+    ctx.fillStyle = '#5ec0f0'; ctx.fillRect(x + 2, top - 3, 2, 4); ctx.fillRect(x + 2, top - 4, 1, 1);
+    ctx.fillStyle = '#e8fbff'; ctx.fillRect(x + 2, top - 3, 1, 2);
+    // ore veins: pale-blue flecks and amber glints
+    ctx.fillStyle = OAK_OUT; ctx.fillRect(x - 6, y - 7, 4, 3);
+    ctx.fillStyle = '#7fd8ff'; ctx.fillRect(x - 5, y - 6, 2, 1); ctx.fillStyle = '#e8fbff'; ctx.fillRect(x - 5, y - 6, 1, 1); ctx.fillStyle = '#3a9ad0'; ctx.fillRect(x - 4, y - 5, 1, 1);
+    ctx.fillStyle = '#ffb43a'; ctx.fillRect(x + 3, y - 6, 2, 2); ctx.fillStyle = '#ffe58a'; ctx.fillRect(x + 3, y - 6, 1, 1);
+    ctx.fillStyle = '#ffb43a'; ctx.fillRect(x - 2, y - 10, 1, 1); ctx.fillRect(x + 5, y - 9, 1, 1);
+    ctx.fillStyle = '#7fd8ff'; ctx.fillRect(x - 1, y - 4, 2, 1); ctx.fillRect(x + 6, y - 4, 1, 1);
+    glint(ctx, x + 3, top - 5, x * 0.29 + y * 0.17, ts, '#e8fbff');
+  } else {
+    // mined: outlined rubble and a few chips
+    const pieces = [[-6, -4, 5, 3], [1, -3, 5, 3], [-2, -6, 4, 3]];
+    for (const [dx, dy, w, h] of pieces) {
+      ctx.fillStyle = OAK_OUT; ctx.fillRect(x + dx - 1, y + dy - 1, w + 2, h + 2);
+      ctx.fillStyle = '#7a8189'; ctx.fillRect(x + dx, y + dy, w, h);
+      ctx.fillStyle = '#a9b0b7'; ctx.fillRect(x + dx, y + dy, w - 1, 1);
+      ctx.fillStyle = '#585f68'; ctx.fillRect(x + dx + 1, y + dy + h - 1, w - 1, 1);
+    }
+    ctx.fillStyle = '#7fd8ff'; ctx.fillRect(x - 3, y - 3, 1, 1);
+    ctx.fillStyle = '#ffb43a'; ctx.fillRect(x + 4, y - 2, 1, 1);
+    ctx.fillStyle = '#9aa2ab'; ctx.fillRect(x - 8, y, 2, 1); ctx.fillRect(x + 7, y - 1, 1, 1); ctx.fillRect(x + 5, y + 1, 2, 1);
+    ctx.fillStyle = 'rgba(40,30,20,0.25)'; ctx.fillRect(x - 7, y + 1, 14, 1);
   }
 }
 
-export function drawCrop(ctx, o, plot, progress) {
-  const x = o.x - 8, y = o.y - 14;
-  ctx.fillStyle = plot.status === 'empty' ? '#7a4e2e' : (plot.wateredAt ? C.soilWet : C.soilDark);
-  ctx.fillRect(x, y, 16, 16);
-  ctx.fillStyle = 'rgba(0,0,0,0.15)';
-  for (let r = 3; r < 16; r += 5) ctx.fillRect(x + 1, y + r, 14, 1);
-  ctx.fillStyle = '#5a3820'; ctx.fillRect(x, y + 15, 16, 1);
-  if (plot.status === 'empty') return;
-  const cx = x + 8, cy = y + 11;
-  if (plot.status === 'planted') {
-    ctx.fillStyle = '#c4a071'; ctx.fillRect(cx - 3, cy, 2, 1); ctx.fillRect(cx + 1, cy - 1, 2, 1);
+// Forest flower patches: a raised bed of bright, outlined five-petal blooms (LPC-style dark outline,
+// shade + light petal tones). Each patch mixes two species picked from its index.
+const FLOWER_SPECIES = [
+  { p: '#ff5fa2', l: '#ffb8d8', s: '#d0307a', c: '#ffe14d', o: '#6a1a3e' }, // pink
+  { p: '#ffd21f', l: '#fff38a', s: '#e0921a', c: '#d0561a', o: '#6a3a10' }, // yellow
+  { p: '#b06cff', l: '#dcbcff', s: '#7a3ad0', c: '#ffe14d', o: '#3a1a6a' }, // violet
+  { p: '#f4f2ff', l: '#ffffff', s: '#c4c0e0', c: '#ffc83a', o: '#4a4a6a' }, // white
+  { p: '#ff8a2a', l: '#ffc27a', s: '#d0560e', c: '#ffe14d', o: '#6a2a0a' }, // orange
+  { p: '#4aa8ff', l: '#aedcff', s: '#2a68d0', c: '#fff6c0', o: '#123a6a' }, // blue
+];
+// 5x5 bloom: l light petal, p petal, s shaded petal, c centre. The outline is traced around it.
+const FBLOOM = ['.l.p.', 'llpps', '.pcp.', 'ppsps', '.s.s.'];
+const BLOOM_CELLS = [], BLOOM_EDGE = [];
+FBLOOM.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') BLOOM_CELLS.push([x - 2, y - 2, ch]); }));
+{
+  const filled = new Set(BLOOM_CELLS.map(([x, y]) => `${x},${y}`)), seen = new Set();
+  for (const [x, y] of BLOOM_CELLS) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const k = `${x + dx},${y + dy}`;
+    if (!filled.has(k) && !seen.has(k)) { seen.add(k); BLOOM_EDGE.push([x + dx, y + dy]); }
+  }
+}
+const FLEAF = { o: '#1c4a24', d: '#2f8a3a', m: '#4fb84a', l: '#86dc5e' };
+function fpx(ctx, c, x, y, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function bloom(ctx, x, y, sp, scale = 1) {
+  if (scale < 1) { // half-open bud: a small plus of petals
+    fpx(ctx, sp.o, x - 2, y - 1, 5, 3); fpx(ctx, sp.o, x - 1, y - 2, 3, 5);
+    fpx(ctx, sp.p, x - 1, y, 3, 1); fpx(ctx, sp.p, x, y - 1, 1, 3); fpx(ctx, sp.l, x - 1, y, 1, 1); fpx(ctx, sp.c, x, y, 1, 1);
     return;
   }
-  const stage = plot.status === 'mature' ? 3 : progress < 0.33 ? 0 : progress < 0.75 ? 1 : 2;
-  if (plot.cropType === 'carrot') {
-    ctx.fillStyle = '#4f9a3a';
-    const h = [2, 4, 6, 7][stage];
-    ctx.fillRect(cx, cy - h, 1, h); ctx.fillRect(cx - 2, cy - h + 1, 1, h - 1); ctx.fillRect(cx + 2, cy - h + 1, 1, h - 1);
-    ctx.fillStyle = '#7cc45a'; ctx.fillRect(cx - 1, cy - h, 1, 2); ctx.fillRect(cx + 1, cy - h, 1, 2);
-    if (stage >= 2) { ctx.fillStyle = '#e8812f'; ctx.fillRect(cx - 2, cy, 5, 2); }
-    if (stage === 3) { ctx.fillStyle = '#f7a85a'; ctx.fillRect(cx - 1, cy, 2, 1); }
-  } else {
-    const r = [2, 3, 4, 5][stage];
-    blob(ctx, cx, cy - r, r, '#3f7a32');
-    blob(ctx, cx - 1, cy - r - 1, Math.max(1, r - 2), '#6fae4f');
-    if (stage >= 2) {
-      ctx.fillStyle = stage === 3 ? '#d8404a' : '#f0f0d0';
-      ctx.fillRect(cx - 3, cy - 2, 2, 2); ctx.fillRect(cx + 2, cy - 4, 2, 2); ctx.fillRect(cx, cy - 1, 2, 2);
-      if (stage === 3) { ctx.fillStyle = '#ffd0a0'; ctx.fillRect(cx - 3, cy - 2, 1, 1); ctx.fillRect(cx + 2, cy - 4, 1, 1); }
-    }
+  for (const [dx, dy] of BLOOM_EDGE) fpx(ctx, sp.o, x + dx, y + dy);
+  for (const [dx, dy, ch] of BLOOM_CELLS) fpx(ctx, sp[ch], x + dx, y + dy);
+}
+function leafPair(ctx, x, y, flip) {
+  const d = flip ? -1 : 1;
+  fpx(ctx, FLEAF.o, x + d, y - 1, 1, 1); fpx(ctx, FLEAF.o, x + d * 3, y - 2, 1, 1);
+  fpx(ctx, FLEAF.m, x + d, y, 1, 1); fpx(ctx, FLEAF.m, x + d * 2, y - 1, 1, 1); fpx(ctx, FLEAF.l, x + d * 2, y - 2, 1, 1);
+  fpx(ctx, FLEAF.d, x - d, y + 1, 1, 1); fpx(ctx, FLEAF.m, x - d * 2, y, 1, 1);
+}
+function flowerBed(ctx, x, y, wet) {
+  const soil = wet ? ['#4a2a18', '#5e3620', '#7a4a2a'] : ['#5a3820', '#7a4a2a', '#9a6a40']; // dark, base, lit
+  fpx(ctx, '#2a180e', x - 12, y - 6, 24, 7); fpx(ctx, '#2a180e', x - 13, y - 5, 26, 5);
+  fpx(ctx, soil[1], x - 12, y - 5, 24, 5); fpx(ctx, soil[1], x - 11, y - 6, 22, 1);
+  fpx(ctx, soil[2], x - 11, y - 6, 22, 1); fpx(ctx, soil[0], x - 12, y - 1, 24, 1);
+  for (let k = -9; k <= 9; k += 6) { fpx(ctx, soil[0], x + k, y - 3, 3, 1); fpx(ctx, soil[2], x + k + 1, y - 4, 2, 1); } // tilled clods
+  for (const [k, h] of [[-15, 3], [-14, 2], [14, 2], [15, 3]]) { fpx(ctx, '#3c8a34', x + k, y - h, 1, h); fpx(ctx, '#6ccc4e', x + k, y - h, 1, 1); } // grass tufts at the ends
+}
+// Head positions (relative to the patch anchor), drawn back to front.
+const FSPOTS = [[-8, -12], [-1, -16], [7, -13], [-4, -8], [4, -9], [10, -7], [-10, -6]];
+export function drawFlowerPatch(ctx, o, status, progress, t, idx, life = 1) {
+  const x = o.x, y = o.y;
+  const A = FLOWER_SPECIES[idx % FLOWER_SPECIES.length], B = FLOWER_SPECIES[(idx + 2) % FLOWER_SPECIES.length];
+  flowerBed(ctx, x, y, status === 'growing'); // dark, damp soil once watered
+  if (status === 'empty') {
+    fpx(ctx, '#8a8a80', x - 6, y - 4, 2, 1); fpx(ctx, '#b0b0a4', x + 5, y - 3, 1, 1); fpx(ctx, '#4f8a3a', x + 2, y - 5, 1, 2);
+    return;
   }
+  if (status === 'planted') { // seeds in shallow holes, waiting for water
+    for (const [dx, dy] of [[-7, -3], [-2, -4], [3, -3], [8, -4]]) { fpx(ctx, '#3a2214', x + dx - 1, y + dy, 3, 1); fpx(ctx, '#e8c88a', x + dx, y + dy, 1, 1); }
+    return;
+  }
+  // low leafy clump along the bed
+  const leafy = status === 'mature' ? 1.5 : Math.min(1, progress * 1.6);
+  for (let k = -10; k <= 10; k += 4) {
+    const h = Math.max(1, Math.round((2 + ((k + 12) * 7) % 3) * leafy));
+    fpx(ctx, FLEAF.o, x + k - 1, y - 5 - h, 4, h + 1); fpx(ctx, FLEAF.d, x + k, y - 5 - h + 1, 2, h);
+    fpx(ctx, FLEAF.m, x + k, y - 5 - h + 1, 1, Math.max(1, h - 1)); fpx(ctx, FLEAF.l, x + k, y - 5 - h + 1, 1, 1);
+  }
+  if (status === 'growing' && progress < 0.35) return; // just sprouts so far
+  const open = status === 'mature';
+  const grow = open ? 1 : Math.min(1, (progress - 0.35) / 0.65);
+  FSPOTS.forEach(([dx, dy], i) => {
+    if (!open && i > 4) return;
+    const sp = i % 3 === 1 ? B : A;
+    const sway = Math.round(Math.sin(t * 2 + i * 1.3 + x * 0.07) * 1.2 * life);
+    const hx = x + dx + (open ? sway : 0), hy = y + Math.round(dy * (open ? 1 : 0.55 + 0.45 * grow));
+    const base = y - 5;
+    const s0 = x + dx; // stem bends from its fixed root to the swaying head
+    for (let sy = hy + 2; sy < base; sy++) fpx(ctx, '#2f7a34', s0 + Math.round((hx - s0) * (base - sy) / (base - hy)), sy);
+    if (base - hy > 6) leafPair(ctx, hx, Math.round((hy + base) / 2) + 1, i % 2 === 0);
+    if (open) bloom(ctx, hx, hy, sp);
+    else if (progress > 0.7) bloom(ctx, hx, hy, sp, 0.5);
+    else { fpx(ctx, FLEAF.o, hx - 1, hy - 1, 3, 3); fpx(ctx, FLEAF.m, hx, hy, 1, 1); fpx(ctx, sp.p, hx, hy - 1, 1, 1); } // closed bud, colour peeking
+  });
+  if (open && Math.sin(t * 1.7 + idx) > 0.92) fpx(ctx, '#fffbe0', x - 1 + (idx % 3) * 4, y - 20, 1, 1); // a glint of pollen
 }
 
 // ---------------- buildings: chunky pixel-art (drawn at half resolution, scaled 2x) ----------------
