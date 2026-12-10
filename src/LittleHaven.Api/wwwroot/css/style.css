@@ -35,7 +35,7 @@ button.primary { background: #9fd07a; box-shadow: inset -1px -1px 0 #6a9a4a, ins
 .ico { width: 10px; height: 10px; image-rendering: pixelated; vertical-align: middle; }
 .inv.zero { opacity: 0.45; }
 #prompt { position: absolute; transform: translate(-50%, -100%); pointer-events: none; background: rgba(43,29,20,0.88); color: #fff3d0;
-  font-size: 11px; padding: 3px 7px; border-radius: 2px; white-space: nowrap; border: 1px solid #f2d38e; }
+  font-size: 8px; padding: 2px 5px; border-radius: 2px; white-space: nowrap; border: 1px solid #f2d38e; }
 #prompt b { color: #ffd77a; }
 
 /* bottom of the screen, just right of the quest box (#quest: left 6px + 300px wide); newest toast sits at the bottom */
