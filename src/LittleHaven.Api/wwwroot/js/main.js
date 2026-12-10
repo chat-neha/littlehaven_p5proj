@@ -56,8 +56,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 const ICON_URL = {};
 const ico = (name) => `<img class="ico" src="${ICON_URL[name]}" alt="">`;
 
+// The stage is 16:9: a 214px side column + the 640x480 village view.
+const STAGE_W = 854, STAGE_H = 480;
 function fit() {
-  const s = Math.min(window.innerWidth / 640, window.innerHeight / 480);
+  const s = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
   $('#stage').style.transform = `scale(${s})`;
 }
 window.addEventListener('resize', fit);
@@ -484,22 +486,18 @@ function renderHud() {
   let h = '';
   for (const [key, [icon, label]] of Object.entries(ITEM_INFO)) {
     if (key === 'milk' && !s.cat.unlocked) continue;
-    h += `<div class="inv ${inv[key] ? '' : 'zero'}" data-item="${key}" title="${label}">${ico(icon)}${inv[key]}</div>`;
+    h += `<div class="inv ${inv[key] ? '' : 'zero'}" data-item="${key}" title="${label}">${ico(icon)}<span class="lbl">${label}</span><span class="n">${inv[key]}</span></div>`;
   }
-  if (s.cat.unlocked) h += `<div class="inv" data-item="cat" title="Cat friendship">${ico('catFriend')}${s.cat.friendship}/${s.cat.friendshipThreshold}</div>`;
+  if (s.cat.unlocked) h += `<div class="inv" data-item="cat" title="Cat friendship">${ico('catFriend')}<span class="lbl">Cat friendship</span><span class="n">${s.cat.friendship}/${s.cat.friendshipThreshold}</span></div>`;
   $('#inventory').innerHTML = h;
 }
 function toggleQuest() { G.questExpanded = !G.questExpanded; renderHud(); }
 $('#quest').addEventListener('click', toggleQuest);
 
-// Fade HUD panels when the player walks underneath them, so they never hide the world.
-function fadeHud() {
-  const [px, py] = toScreen(G.player.x, G.player.y), z = 1;
-  for (const el of [$('#quest'), $('#inventory')]) {
-    const under = px > el.offsetLeft - 8 * z && px < el.offsetLeft + el.offsetWidth + 8 * z &&
-      py > el.offsetTop - 4 * z && py - 18 * z < el.offsetTop + el.offsetHeight;
-    el.classList.toggle('faded', under);
-  }
+// The in-view HUD (coins, buttons, prompt) and the side column are shown together.
+function showHud(on) {
+  $('#hud').classList.toggle('hidden', !on);
+  $('#side-hud').classList.toggle('hidden', !on);
 }
 
 $('#inventory').addEventListener('click', (ev) => {
@@ -1116,7 +1114,6 @@ function frame(now) {
     drawWorld(); drawParticles(); blitWorld();
     if (G.mode === 'title') { ctx.fillStyle = 'rgba(20,14,10,0.25)'; ctx.fillRect(0, 0, 640, 480); }
     updatePrompt();
-    if (G.mode === 'play') fadeHud();
   } else if (G.terrain && G.mode === 'title') {
     ctx.drawImage(G.terrain, 0, 0);
   }
@@ -1128,7 +1125,7 @@ async function showTitle() {
   G.mode = 'title';
   $('#guide').classList.add('hidden');
   G.keys.clear(); G.dialogQueue = []; G.afterDialogue = []; $('#dialogue').classList.add('hidden'); $('#prompt').classList.add('hidden'); G.promptText = '';
-  $('#hud').classList.add('hidden');
+  showHud(false);
   $('#title').classList.remove('hidden');
   const btns = $('#title-buttons');
   btns.innerHTML = '<p class="title-sub">Connecting to Willowmere...</p>';
@@ -1165,7 +1162,7 @@ function startIntro() {
   // Starting a new game from the pause menu comes straight from play: clear the play-only overlays,
   // which are not refreshed during the intro and would otherwise stay on screen under the captions.
   $('#guide').classList.add('hidden'); $('#prompt').classList.add('hidden'); G.promptText = '';
-  $('#hud').classList.add('hidden');
+  showHud(false);
   $('#btn-skip').classList.remove('hidden');
   G.cinematic = new Cinematic(ctx, G.chars, $('#caption'), async () => {
     $('#btn-skip').classList.add('hidden');
@@ -1178,7 +1175,7 @@ function startIntro() {
 
 function startPlay() {
   G.mode = 'play';
-  $('#hud').classList.remove('hidden');
+  showHud(true);
   renderHud();
   if (G.state.mode === 'completed') openEnding();
   else if (heartwoodLocked()) toast('Move with W A S D. Press E to interact.');
