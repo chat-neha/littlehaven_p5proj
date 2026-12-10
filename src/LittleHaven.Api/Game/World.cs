@@ -138,8 +138,9 @@ public static class World
         list.Add(new(Buildings.Museum, "building", "Museum", 320, 414, 26, new Rect(264, 344, 112, 64), true));
         list.Add(new(Buildings.FlowerShop, "building", "Flower Shop", 540, 414, 26, new Rect(488, 344, 104, 64), true));
 
-        // Dairy farm on the grass west of the Heartwood plaza (milk stall faces north toward the main street).
-        list.Add(new("dairy", "dairy", "Dairy Farm", 164, 260, 30, new Rect(136, 266, 56, 26), true));
+        // Dairy farm on the grass west of the Heartwood plaza. The anchor is the centre of the stall's solid footprint
+        // (136..192 x 272..294) and the radius reaches every side, so milk can be bought from the front, back or ends.
+        list.Add(new("dairy", "dairy", "Dairy Farm", 164, 283, 40, new Rect(136, 266, 56, 26), true));
         return list;
     }
 
@@ -157,6 +158,7 @@ public static class World
             new(264, 356, 112, 52), // museum
             new(488, 356, 104, 52), // flower shop
             new(136, 272, 56, 22), // milk stall
+            new(507, 292, 30, 7), // well's stone ring (drawn by well.js at bottom-centre 522,300)
             new(16, 272, 98, 30), // cow pen (west of the milk stall)
         };
         foreach (var z in Zones.Where(z => z.Kind == "pond")) solids.Add(z.Area);

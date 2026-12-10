@@ -102,35 +102,42 @@ export function buildCharacter(colors) {
   };
 }
 
-const CAT_PAL = { k: '#3a2416', o: '#e8963a', O: '#c06e22', e: '#2b1d14', p: '#f08a9a', w: '#fff3dc' };
-const CAT_SIT = [
-  '........k.k.',
-  '.......kokok',
-  '.......koeok',
-  'k......koopk',
-  'ko.....kkkk.',
-  '.ko...koook.',
-  '..kkkkooook.',
-  '..kooOoooOok',
-  '..kowoowook.',
-  '..kkkkkkkkk.',
+// Grey-and-white stray (14x12, smaller than the 12x16 villagers): head on the left facing the viewer with happy
+// closed eyes, tail raised on the right. Drawn facing left; the right-facing frames are mirrored.
+// Feet sit on the bottom row (main.js draws it at x-7, y-11).
+const CAT_PAL = {
+  k: '#2a2228', // outline
+  w: '#fbf7f2', // white fur
+  g: '#9a9898', // grey patches
+  d: '#5e5a62', // dark grey tail stripes
+  p: '#f4b0bc', // pink ears + nose
+  c: '#d8c8bc', // warm shading under the chin
+  b: '#f2dfe6', // pale pink belly
+};
+const CAT_BODY = [
+  '.kk...kk....k.',
+  'kpgk.kgpk..kgk',
+  'kgggkgggk..kdk',
+  'kggwwwggk..kgk',
+  'kwkkwkkwk..kdk',
+  'kwwwpwwwk..kgk',
+  '.kcwwwck...kgk',
+  '..kwwwkkkkkgk.',
+  '..kwwwggdgggk.',
+  '..kwbbbbbbwwk.',
 ];
-const CAT_WALK = [
-  '........k.k.',
-  '.......kokok',
-  '.......koeok',
-  '.......koopk',
-  'k......kkkk.',
-  'ko....kooo k',
-  '.kkkkkooook.',
-  '..kooOoooOok',
-  '..kow.kow.k.',
-  '..kk..kk....',
+const CAT_SIT = [...CAT_BODY,
+  '..kwkwk.kwkwk.',
+  '..kkkkk.kkkkk.',
+];
+const CAT_WALK = [...CAT_BODY,
+  '.kwk.kwkwk.kwk',
+  '.kk..kk.kk..kk',
 ];
 export function buildCat() {
   const sit = makeSprite(CAT_SIT, CAT_PAL);
-  const walk = makeSprite(CAT_WALK.map(r => r.replace(' ', 'o')), CAT_PAL);
-  return { right: [sit, walk], left: [flipSprite(sit), flipSprite(walk)] };
+  const walk = makeSprite(CAT_WALK, CAT_PAL);
+  return { left: [sit, walk], right: [flipSprite(sit), flipSprite(walk)] };
 }
 
 const ICON_DEFS = {
@@ -154,8 +161,8 @@ const ICON_DEFS = {
     { k: '#4a5a70', c: '#d84a4a', C: '#ff9a8a', w: '#fbfbf4', W: '#ffffff', b: '#5a8ad8' }],
   heart: [['.rr.rr..', 'rRrrrrr.', 'rrrrrrr.', '.rrrrr..', '..rrr...', '...r....', '........', '........'],
     { r: '#e0506a', R: '#ff9aaa' }],
-  catFriend: [['.k...k..', 'kok.kok.', 'kooooook', 'koeooeok', 'koooppok', '.kooooo.', '..kkkkk.', '........'],
-    { k: '#3a2416', o: '#e8963a', e: '#2b1d14', p: '#f08a9a' }],
+  catFriend: [['.k....k.', 'kpk..kpk', 'kggggggk', 'kwkwwkwk', 'kwwppwwk', '.kwwwwk.', '..kkkk..', '........'],
+    { k: '#2a2228', g: '#9a9898', w: '#fbf7f2', p: '#f4b0bc' }],
 };
 
 export const ICONS = {};

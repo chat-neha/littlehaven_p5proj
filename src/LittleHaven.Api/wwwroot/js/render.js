@@ -4,6 +4,7 @@ import { paintForestGround, paintForestEdge } from './forest-ground.js';
 import { paintForestScatter } from './forest-decor.js';
 import { paintDairyPen } from './dairy.js';
 export { drawCow, drawStall } from './dairy.js';
+export { drawWell, drawWellFlower } from './well.js';
 
 export const C = {
   grass: '#7fb04f', grassDark: '#6e9e43', grassLight: '#93c25e',

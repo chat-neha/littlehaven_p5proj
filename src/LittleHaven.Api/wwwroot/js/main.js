@@ -248,7 +248,7 @@ function drawPortrait(cv, who) {
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, cv.width, cv.height);
   if (G.chars[key]) c.drawImage(G.chars[key].down[0], 0, 0);
-  else if (key === 'cat') c.drawImage(G.catSprites.left[0], 0, 4);
+  else if (key === 'cat') c.drawImage(G.catSprites.left[0], 0, 0, 12, 12, 0, 4, 12, 12); // 14x12 sprite, cropped to the 12px-wide portrait
   else if (key === 'you') c.drawImage(G.chars.player.down[0], 0, 0);
   else c.drawImage(ICONS.flower, 2, 4);
 }
@@ -781,8 +781,12 @@ function updateLife(dt) {
 
 // decorative props on free grass (no collision, purely visual)
 const BUSHES = [[18, 168], [158, 176], [226, 196], [418, 172], [456, 198], [616, 178], [300, 458], [124, 310], [208, 300],
-  [456, 282], [548, 304], [614, 270], [164, 386], [236, 398], [404, 384], [470, 400], [20, 392], [622, 398]];
+  [456, 282], [592, 304], [614, 270], [164, 386], [236, 398], [404, 384], [470, 400], [20, 392], [622, 398]];
 const BEDS = [[244, 268], [396, 268], [244, 314], [396, 314]];
+// The well east of the Heartwood plaza (bottom-centre of its stone ring; the base is a solid in World.cs),
+// with flower tufts around it as [dx, dy] offsets from that point.
+const WELL = [522, 300];
+const WELL_FLOWERS = [[-22, -4], [-19, 2], [-12, 5], [-4, 7], [5, 6], [13, 5], [20, 2], [23, -4], [-25, -12], [25, -12], [-8, 9], [9, 9]];
 
 function buildDecor() {
   const r = mulberry(11);
@@ -790,7 +794,8 @@ function buildDecor() {
     G.world.zones.some(z => z.kind !== 'meadow' && x > z.area.x - 4 && x < z.area.x + z.area.w + 4 && y > z.area.y - 2 && y < z.area.y + z.area.h + 8) ||
     G.world.objects.some(o => o.bounds && x > o.bounds.x - 6 && x < o.bounds.x + o.bounds.w + 6 && y > o.bounds.y - 4 && y < o.bounds.y + o.bounds.h + 10) ||
     BUSHES.some(([bx, by]) => Math.abs(bx - x) < 10 && Math.abs(by - y) < 8) ||
-    (x > 10 && x < 120 && y > 262 && y < 312); // cow pen
+    (x > 10 && x < 120 && y > 262 && y < 312) || // cow pen
+    (x > WELL[0] - 34 && x < WELL[0] + 34 && y > WELL[1] - 44 && y < WELL[1] + 14); // well + its flowers
   G.grass = [];
   for (let i = 0; i < 400 && G.grass.length < 70; i++) {
     const x = 6 + Math.floor(r() * 628), y = 118 + Math.floor(r() * 356);
@@ -888,6 +893,8 @@ function drawWorld() {
   }
   for (const d of forestDecorItems(G.world)) add(d.y, c => d.draw(c, t)); // forest-decor.js: depth-sorted scenery
   LAMPS.forEach(([lx, ly], i) => add(ly, c => R.drawLamp(c, lx, ly, t, lvl > i)));
+  add(WELL[1], c => R.drawWell(c, WELL[0], WELL[1]));
+  WELL_FLOWERS.forEach(([dx, dy], i) => add(WELL[1] + dy, c => R.drawWellFlower(c, WELL[0] + dx, WELL[1] + dy, i, lvl >= 1)));
   BUSHES.forEach(([x, y], i) => add(y, c => R.drawBush(c, x, y, lvl >= 4 ? 4 : Math.max(0, lvl - (i % 3 === 1 ? 1 : 0)), t, L, i)));
   for (const [x, y, i] of G.grass) add(y, c => R.drawTallGrass(c, x, y, t, L, i));
   G.cows.forEach((c0, i) => add(c0.y + 16, c => R.drawCow(c, c0.x, c0.y, c0.flip, t, !!c0.vx, i)));
@@ -1012,8 +1019,8 @@ function drawChar(c, set, facing, frame, x, y) {
 function drawCatSprite(c) {
   const k = G.cat;
   const frame = k.moving ? (Math.floor(k.anim * 6) % 2) : 0;
-  R.drawShadow(c, k.x, k.y, 10);
-  c.drawImage(G.catSprites[k.facing][frame], Math.round(k.x - 6), Math.round(k.y - 10));
+  R.drawShadow(c, k.x, k.y, 12);
+  c.drawImage(G.catSprites[k.facing][frame], Math.round(k.x - 7), Math.round(k.y - 11)); // 14x12 sprite, feet on (x, y)
 }
 
 // butterflies (level 2+) and birds (level 3+)
