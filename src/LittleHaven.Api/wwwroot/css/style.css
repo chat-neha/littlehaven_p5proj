@@ -81,6 +81,15 @@ button.primary { background: #9fd07a; box-shadow: inset -1px -1px 0 #6a9a4a, ins
 #title-buttons button { font-size: 9px; padding: 6px 10px; }
 #title .title-sub { font-size: 7px; color: #e8d6b0; margin-top: 4px; }
 .title-foot { position: absolute; bottom: 14px; font-size: 7px; color: #d8c8a8; }
+.lvl-kicker { text-align: center; font-size: 9px; color: #2f5a1f; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+.lvl-box { font-weight: bold; font-size: 8.5px; }
+.lvl-box p, #modal-box .lvl-box .note { font-weight: bold; color: #3b2a1c; }
+#modal-box .lvl-box .note { color: #6a3a1c; font-size: 7.5px; }
+.lvl-box button { font-weight: bold; font-size: 8px; }
+.lvl-title { font-size: 20px; font-weight: bold; color: #6a3a1c; text-shadow: 1px 1px 0 #d9bf8e; margin: 4px 0 6px; text-align: center; }
+.lvl-pips { display: flex; gap: 4px; justify-content: center; margin-bottom: 4px; }
+.lvl-pips span { width: 14px; height: 6px; border: 1px solid #3b2a1c; background: #e8d6b0; }
+.lvl-pips span.on { background: #9fd07a; }
 .end-title { font-size: 30px; color: #ffd77a; text-shadow: 3px 3px 0 #3b2a1c; margin: 6px 0; text-align: center; }
 #guide { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 8px; padding: 5px 10px; white-space: nowrap;
   pointer-events: none; animation: guide-pulse 2.4s ease-in-out infinite; }

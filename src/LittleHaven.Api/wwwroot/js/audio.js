@@ -201,20 +201,49 @@ export class Audio {
     src.start(t0);
   }
 
-  // Optional recorded meows (wwwroot/sounds/sounds.json). Falls back to the synthesized meow when none are listed.
+  // Optional recorded sounds (wwwroot/sounds/sounds.json): { "meow": [...], "chop": [...], ... }.
+  // Any sound without a recording falls back to its synthesized version.
   async loadSamples() {
     this.samples = { meow: [] };
     try {
       const res = await fetch(new URL('../sounds/sounds.json', import.meta.url), { cache: 'no-cache' });
       if (!res.ok) return;
       const manifest = await res.json();
-      for (const file of manifest.meow || []) {
-        try {
-          const data = await (await fetch(new URL(`../sounds/${file}`, import.meta.url))).arrayBuffer();
-          this.samples.meow.push(this.analyse(await this.ctx.decodeAudioData(data)));
-        } catch { console.warn(`Could not load sound ${file}`); }
+      for (const [name, files] of Object.entries(manifest)) {
+        if (!Array.isArray(files)) continue;
+        this.samples[name] ??= [];
+        for (const file of files) {
+          try {
+            const data = await (await fetch(new URL(`../sounds/${file}`, import.meta.url))).arrayBuffer();
+            const buf = await this.ctx.decodeAudioData(data);
+            // The chopping recording is a run of chops: split it so each swing plays a single hit.
+            if (name === 'chop') this.samples.chop.push(...this.splitHits(buf));
+            else this.samples[name].push(this.analyse(buf));
+          } catch { console.warn(`Could not load sound ${file}`); }
+        }
       }
     } catch { /* no manifest: synthesized sounds only */ }
+  }
+
+  // Find the separate hits in a recording (sharp rises in loudness) and return one segment per hit.
+  splitHits(buf, maxLen = 0.6) {
+    const d = buf.getChannelData(0), win = Math.floor(buf.sampleRate * 0.01), env = [];
+    for (let i = 0; i + win <= d.length; i += win) {
+      let m = 0; for (let j = i; j < i + win; j++) m = Math.max(m, Math.abs(d[j]));
+      env.push(m);
+    }
+    const peak = env.reduce((a, b) => Math.max(a, b), 0) || 1, onsets = [];
+    let armed = true;
+    env.forEach((v, k) => {
+      if (armed && v > peak * 0.35 && (!onsets.length || k - onsets.at(-1) > 15)) { onsets.push(k); armed = false; }
+      else if (!armed && v < peak * 0.15) armed = true;
+    });
+    if (!onsets.length) return [this.analyse(buf)];
+    return onsets.map((k, n) => {
+      const end = Math.min(onsets[n + 1] ?? env.length, k + maxLen * 100);
+      let p = 0; for (let q = k; q < end; q++) p = Math.max(p, env[q]);
+      return { buf, peak: p || 1, start: Math.max(0, k / 100 - 0.01), dur: (end - k) / 100 };
+    });
   }
 
   // Measure a recording once: its peak (to normalise loudness) and where the sound starts/ends (to skip silence).
@@ -228,15 +257,28 @@ export class Audio {
     return { buf, peak: peak || 1, start: Math.max(0, a / buf.sampleRate - 0.01), dur: (b - a) / buf.sampleRate + 0.05 };
   }
 
-  // Recorded sample, normalised so vol 0.05 sounds as loud as the synthesized meow, with a tiny fade at both ends.
-  playSample(s, { vol, when, rate }) {
-    const c = this.ctx, t0 = c.currentTime + when, len = s.dur / rate;
+  // Recorded sample, normalised so vol 0.05 sounds as loud as the synthesized meow, with a short fade at both ends.
+  // offset/len play just part of the recording (seconds into the trimmed sound).
+  playSample(s, { vol, when = 0, rate = 1, offset = 0, len = s.dur, fadeIn = 0.008, fadeOut = 0.03 }) {
+    const c = this.ctx, t0 = c.currentTime + when, d = Math.min(len, s.dur - offset), out = d / rate;
     const src = c.createBufferSource(); src.buffer = s.buf; src.playbackRate.value = rate;
     const level = vol * 1.4 / s.peak, g = c.createGain();
-    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + 0.008);
-    g.gain.setValueAtTime(level, t0 + Math.max(0.01, len - 0.03)); g.gain.linearRampToValueAtTime(0, t0 + len);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + fadeIn);
+    g.gain.setValueAtTime(level, t0 + Math.max(fadeIn + 0.01, out - fadeOut)); g.gain.linearRampToValueAtTime(0, t0 + out);
     src.connect(g); g.connect(this.sfxBus); g.connect(this.reverb);
-    src.start(t0, s.start, s.dur); src.stop(t0 + len + 0.02);
+    src.start(t0, s.start + offset, d); src.stop(t0 + out + 0.02);
+  }
+
+  // Play a random recording for `name` if one is loaded; returns false so the caller can synthesize instead.
+  sample(name, { vol = 0.05, pitch = 0.08, len, fadeIn, fadeOut } = {}) {
+    const list = this.samples?.[name];
+    if (!this.ctx || !list?.length) return false;
+    const s = list[Math.floor(Math.random() * list.length)];
+    const rate = 1 + (Math.random() * 2 - 1) * pitch; // slight random pitch so repeats don't sound identical
+    // A long recording (the watering pour) plays a short slice from a random point within it.
+    const offset = len && s.dur > len ? Math.random() * (s.dur - len) : 0;
+    this.playSample(s, { vol, rate, offset, len: len ?? s.dur, fadeIn, fadeOut });
+    return true;
   }
 
   // A short, high "mew" in the style of game cats: breathy onset, a quick rise then a fall through
@@ -316,9 +358,13 @@ export class Audio {
     switch (name) {
       case 'step': break;
       case 'plant': this.noise(0.1, 0.06, 0, 600); this.tone(523, 0.12, { type: 'sine', vol: 0.04, when: 0.06 }); break;
-      case 'water': for (let i = 0; i < 4; i++) this.tone(900 - i * 110, 0.08, { type: 'sine', vol: 0.035, when: i * 0.06 }); break;
-      case 'chop': this.noise(0.14, 0.12, 0, 700); this.tone(150, 0.12, { type: 'sine', vol: 0.06 }); break;
-      case 'mine': this.tone(740, 0.08, { type: 'sine', vol: 0.04 }); this.noise(0.1, 0.08, 0.02, 1800); break;
+      case 'water': if (this.sample('water', { vol: 0.045, pitch: 0.04, len: 1.6, fadeIn: 0.08, fadeOut: 0.5 })) break;
+        for (let i = 0; i < 4; i++) this.tone(900 - i * 110, 0.08, { type: 'sine', vol: 0.035, when: i * 0.06 }); break;
+      case 'chop': if (this.sample('chop', { vol: 0.07 })) break;
+        this.noise(0.14, 0.12, 0, 700); this.tone(150, 0.12, { type: 'sine', vol: 0.06 }); break;
+      case 'mine': if (this.sample('mine', { vol: 0.06 })) break;
+        this.tone(740, 0.08, { type: 'sine', vol: 0.04 }); this.noise(0.1, 0.08, 0.02, 1800); break;
+      case 'pluck': if (this.sample('pluck', { vol: 0.05, pitch: 0.05 })) break; // falls through to harvest
       case 'harvest': this.noise(0.08, 0.05, 0, 900); this.bell([72, 79], 0.08, 0.04); break;
       case 'coin': this.bell([84, 88], 0.07, 0.035); break;
       case 'repair': this.bell([60, 64, 67, 72, 76], 0.14, 0.05); break;

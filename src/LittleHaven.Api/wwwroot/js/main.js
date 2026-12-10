@@ -39,7 +39,7 @@ const G = {
   dialogQueue: [], pendingEnding: false, modal: null, target: null, t: 0,
   objById: {}, chars: null, catSprites: null, cinematic: null, promptText: '',
   questExpanded: false, holdQuest: false, afterDialogue: [],
-  life: 0, lifeLevel: -1, audioLife: -1, 
+  life: 0, lifeLevel: -1, audioLife: -1, pendingLevelUp: 0, 
   butterflies: [], birds: [], grass: [],
   wcanvas: null, wctx: null, buf: null, bctx: null, tmp: null, tctx: null, lushMask: null,
 };
@@ -362,6 +362,16 @@ function renderModal() {
       h = `<h3>Start a new game?</h3><p>A brand new session will be created. Your current save is kept on the server and can be resumed with its link.</p>
         <div class="actions"><button data-act="close">Cancel</button><button class="primary" data-act="confirmnew">Start New Game</button></div>`;
       break;
+    case 'levelup': {
+      const n = m.level;
+      h = `<div class="lvl-box"><div class="lvl-kicker">Level ${n} cleared!</div>
+        <div class="lvl-title">${esc(LIFE_TITLES[n])}</div>
+        <div class="lvl-pips">${[1, 2, 3, 4].map(i => `<span class="${i <= n ? 'on' : ''}"></span>`).join('')}</div>
+        <p style="text-align:center">${esc(LIFE_TOASTS[n])}</p>
+        ${n < 4 ? `<p class="note" style="text-align:center">Next: Level ${n + 1} &middot; ${esc(LIFE_TITLES[n + 1])}</p>` : ''}
+        <div class="actions" style="justify-content:center"><button class="primary" data-act="close">Continue (E)</button></div></div>`;
+      break;
+    }
     case 'ending': {
       const st = s.stats;
       h = `<div class="end-title">Welcome Home</div>
@@ -577,7 +587,7 @@ async function interact() {
     }
     case 'flower': {
       const p = s.flowers.find(x => x.id === t.id), st = liveStatus(p);
-      if (st === 'mature') await act({ type: 'HARVEST', targetId: t.id }, { sfx: 'harvest' });
+      if (st === 'mature') await act({ type: 'HARVEST', targetId: t.id }, { sfx: 'pluck' });
       else if (st === 'empty') await act({ type: 'REPLANT', targetId: t.id }, { sfx: 'plant' });
       else if (st === 'planted') { droplets(t.x, t.y); await act({ type: 'WATER', targetId: t.id }, { sfx: 'water' }); }
       else toast(`The flowers are blooming - ${R.fmtTime(remaining(p))} to go.`);
@@ -615,6 +625,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (G.modal) {
     if (k === 'escape' || (k === 'j' && G.modal.kind === 'journal')) closeModal();
+    if (G.modal?.kind === 'levelup' && !e.repeat && (k === 'e' || k === ' ' || k === 'enter')) closeModal();
     if (G.modal?.kind === 'seed' && (k === '1' || k === '2')) plant(k === '1' ? 'carrot' : 'strawberry');
     return;
   }
@@ -731,6 +742,7 @@ function lifeLevel(s) {
   if (s.completedQuestIds.includes('learn_the_land')) return 1;
   return 0;
 }
+const LIFE_TITLES = [null, 'Willowmere Stirs', 'Colour Returns', 'The Birds Come Home', 'Full Bloom'];
 const LIFE_TOASTS = [null,
   'Willowmere stirs. A lamp flickers on, and somewhere the crickets begin to sing.',
   'Colour seeps back into the village. The bushes are putting out leaves.',
@@ -740,12 +752,17 @@ const LIFE_TOASTS = [null,
 function updateLife(dt) {
   const lvl = lifeLevel(G.state);
   if (lvl !== G.lifeLevel) {
-    if (G.lifeLevel >= 0 && lvl > G.lifeLevel && LIFE_TOASTS[lvl]) {
-      const say = () => toast(LIFE_TOASTS[lvl], 'quest');
-      if (dialogueOpen()) G.afterDialogue.push(say); else say();
-    }
+    if (G.lifeLevel >= 0 && lvl > G.lifeLevel && LIFE_TOASTS[lvl]) G.pendingLevelUp = lvl;
     if (G.lifeLevel < 0) G.life = lvl / 4; // first load: no fade
     G.lifeLevel = lvl;
+  }
+  // show the level-cleared window once nothing else (dialogue, another window) is in the way
+  if (G.pendingLevelUp && G.mode === 'play' && !G.modal && !dialogueOpen()) {
+    const up = G.pendingLevelUp; G.pendingLevelUp = 0;
+    if (!G.pendingEnding && G.state?.outcome !== 'completed') { // the ending screen is the final celebration
+      for (let i = 0; i < 2; i++) setTimeout(() => sparkle(320, 240, 24), i * 350);
+      openModal('levelup', { level: up });
+    }
   }
   const target = lvl / 4;
   if (G.life < target) G.life = Math.min(target, G.life + dt * 0.06); // a slow ~4 s wash of colour per level
@@ -1045,7 +1062,7 @@ function enterSession(s) {
   history.replaceState(null, '', `?session=${s.sessionId}`);
   G.dialogQueue = []; $('#dialogue').classList.add('hidden');
   G.modal = null; $('#modal').classList.add('hidden');
-  G.lifeLevel = -1; G.butterflies = []; G.birds = [];
+  G.lifeLevel = -1; G.pendingLevelUp = 0; G.butterflies = []; G.birds = [];
   applyState(s, true);
   $('#title').classList.add('hidden');
   if (!s.introComplete) startIntro();
@@ -1054,6 +1071,9 @@ function enterSession(s) {
 
 function startIntro() {
   G.mode = 'intro';
+  // Starting a new game from the pause menu comes straight from play: clear the play-only overlays,
+  // which are not refreshed during the intro and would otherwise stay on screen under the captions.
+  $('#guide').classList.add('hidden'); $('#prompt').classList.add('hidden'); G.promptText = '';
   $('#hud').classList.add('hidden');
   $('#btn-skip').classList.remove('hidden');
   G.cinematic = new Cinematic(ctx, G.chars, $('#caption'), async () => {

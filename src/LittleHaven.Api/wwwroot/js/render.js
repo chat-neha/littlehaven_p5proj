@@ -485,48 +485,129 @@ export function drawBuilding(ctx, o, kind, repaired, t) {
   }
 }
 
-export function drawHeartwood(ctx, o, stage, t, pulse, life = 1) {
-  const cx = o.x, base = 306;
-  if (stage >= 3 || pulse > 0) {
-    const a = (stage >= 3 ? 0.18 : 0) + pulse * 0.25;
-    const g = ctx.createRadialGradient(cx, base - 50, 10, cx, base - 50, 90);
-    g.addColorStop(0, `rgba(255,230,160,${a})`); g.addColorStop(1, 'rgba(255,230,160,0)');
-    ctx.fillStyle = g; ctx.fillRect(cx - 100, base - 150, 200, 180);
+// ---------------- the Heartwood: a weeping willow that grows back to life ----------------
+// Drawn each frame at half resolution (1 art px = 2 world px) so it matches the chunky buildings.
+// Art (C, 48) is the trunk base on the ground, which maps to world (o.x, 306).
+const HW = { cv: null, g: null };
+const HW_W = 82, HW_H = 52, HW_C = 41, HW_BASE = 48;
+const HW_TONES = [
+  ['#8a8070', '#6e665a', '#5a5248', '#4a443c'], // 0: bare, withered twigs
+  ['#c8d48a', '#a8c070', '#86a258', '#6a8448'], // 1: pale new growth
+  ['#9ccc84', '#7cb46c', '#5e9658', '#467a48'], // 2: filling out
+  ['#8ccc8e', '#6aaa6c', '#508a58', '#3a6a48'], // 3: full bloom
+];
+const HW_MASS = [null, '#56683e', '#3e5a3a', '#2e4634'];
+const HW_BARK = [['#3e3a36', '#56504a', '#6e685e'], ['#3a3020', '#4e4628', '#66603a'], ['#3a3020', '#4e4628', '#66603a'], ['#36301e', '#4e4628', '#6a663e']];
+const HW_FLOWERS = ['#c88ab0', '#e6aacb', '#9a5aa8', '#aa9ad0', '#f4d0e0'];
+
+function initHeartwood() {
+  HW.cv = document.createElement('canvas'); HW.cv.width = HW_W; HW.cv.height = HW_H;
+  HW.g = HW.cv.getContext('2d');
+  const r = rng(42), C = HW_C;
+  HW.strands = [];
+  for (let x = 6; x <= HW_W - 7; x++) {
+    const dx = (x - C) / 35;
+    const lobe = Math.abs(x - (C - 12)) < 8 || Math.abs(x - (C + 13)) < 8 ? -2 : 0; // two soft lobes on the crown
+    const top = Math.round(9 + dx * dx * 10 + lobe + (r() < 0.3 ? 1 : 0));
+    let bottom = Math.round(45 - Math.max(0, 1 - Math.abs(x - C) / 9) * 13 + (r() * 4 - 2)); // gap under the crown shows the trunk
+    if (Math.abs(dx) > 0.8) bottom -= Math.round((Math.abs(dx) - 0.8) * 45); // rounded silhouette at the sides
+    const depth = Math.abs(x - C) < 10 ? 2 : (x % 3 === 0 ? 2 : r() < 0.45 ? 1 : 0);
+    const segs = [];
+    for (let y = top; y < bottom;) {
+      const len = 2 + Math.floor(r() * 5);
+      segs.push([y, Math.min(bottom, y + len), Math.max(0, Math.min(3, depth + (r() < 0.3 ? 1 : 0) - (y < top + 4 ? 1 : 0)))]);
+      y += len;
+    }
+    HW.strands.push({ x, top, bottom, segs, ph: r() * 6, keep: r(), spots: [0, 1, 2].map(() => top + 2 + Math.floor(r() * Math.max(1, bottom - top - 2))) });
   }
-  ctx.fillStyle = 'rgba(40,30,20,0.25)'; ctx.fillRect(cx - 34, base - 2, 68, 6);
-  // roots + trunk
-  const bark = stage === 0 ? '#6e6458' : '#7a4e2c', barkDark = stage === 0 ? '#524a40' : '#5a3820';
-  ctx.fillStyle = barkDark;
-  ctx.fillRect(cx - 26, base - 4, 52, 4); ctx.fillRect(cx - 20, base - 8, 40, 4);
-  ctx.fillRect(cx - 12, base - 56, 24, 52);
-  ctx.fillStyle = bark;
-  ctx.fillRect(cx - 9, base - 56, 10, 50); ctx.fillRect(cx - 18, base - 7, 14, 3); ctx.fillRect(cx + 6, base - 6, 12, 2);
-  ctx.fillStyle = barkDark; ctx.fillRect(cx - 4, base - 40, 2, 10); ctx.fillRect(cx + 4, base - 30, 2, 8);
-  // branches
-  ctx.fillStyle = barkDark;
-  const branch = (x0, y0, dx, dy, n) => { for (let i = 0; i < n; i++) ctx.fillRect(Math.round(x0 + dx * i), Math.round(y0 + dy * i), 3, 3); };
-  branch(cx - 8, base - 54, -2.2, -1.2, 14); branch(cx + 6, base - 54, 2.2, -1.2, 14);
-  branch(cx - 2, base - 56, -0.6, -2, 12); branch(cx + 2, base - 56, 0.8, -2, 11);
-  const sway = Math.round(Math.sin(t * 0.8) * 1.6 * life);
-  const clumps = [[-34, -72, 14], [34, -72, 14], [-14, -88, 16], [16, -86, 16], [0, -70, 18], [-44, -58, 10], [44, -58, 10], [0, -98, 12]];
-  if (stage === 0) {
-    for (const [dx, dy, r] of clumps.slice(0, 4)) blob(ctx, cx + dx + sway, base + dy, Math.round(r * 0.4), '#8a7e68');
-  } else {
-    const n = stage === 1 ? 5 : clumps.length;
-    const scale = stage === 1 ? 0.65 : 1;
-    for (const [dx, dy, r] of clumps.slice(0, n)) blob(ctx, cx + dx + sway, base + dy + 2, Math.round(r * scale) + 1, '#335f26');
-    for (const [dx, dy, r] of clumps.slice(0, n)) blob(ctx, cx + dx + sway, base + dy, Math.round(r * scale), stage === 1 ? '#7a9a4a' : C.leaf);
-    for (const [dx, dy, r] of clumps.slice(0, n)) blob(ctx, cx + dx + sway - 3, base + dy - 4, Math.round(r * scale * 0.45), stage === 1 ? '#94b45e' : C.leafMid);
-    if (stage >= 3) {
-      const rr = rng(3);
-      for (let i = 0; i < 70; i++) {
-        const a = rr() * Math.PI * 2, d = rr() * 48;
-        const px = cx + Math.cos(a) * d * 1.2 + sway, py = base - 78 + Math.sin(a) * d * 0.55;
-        ctx.fillStyle = rr() < 0.7 ? '#f4a6c0' : '#fff0f5';
-        ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
-      }
+  HW.flowers = Array.from({ length: 26 }, () => ({ x: C + Math.round((r() - 0.5) * 46), y: 45 + Math.floor(r() * 4), c: Math.floor(r() * HW_FLOWERS.length), at: r() }))
+    .sort((a, b) => a.at - b.at);
+  HW.twinkles = Array.from({ length: 10 }, () => ({ x: 12 + Math.floor(r() * (HW_W - 24)), y: 14 + Math.floor(r() * 26), ph: r() * 6 }));
+}
+
+export function drawHeartwood(ctx, o, stage, t, pulse, life = 1) {
+  if (!HW.cv) initHeartwood();
+  stage = Math.max(0, Math.min(3, stage | 0));
+  const cx = o.x, base = 306, C = HW_C, g = HW.g;
+  const P = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+  // warm glow behind the tree when it blooms or is touched
+  if (stage >= 2 || pulse > 0) {
+    const a = (stage >= 3 ? 0.2 : stage === 2 ? 0.08 : 0) + pulse * 0.25;
+    const gl = ctx.createRadialGradient(cx, base - 50, 10, cx, base - 50, 100);
+    gl.addColorStop(0, `rgba(255,230,160,${a})`); gl.addColorStop(1, 'rgba(255,230,160,0)');
+    ctx.fillStyle = gl; ctx.fillRect(cx - 110, base - 160, 220, 190);
+  }
+  ctx.fillStyle = 'rgba(40,30,20,0.25)'; ctx.fillRect(cx - 46, base - 2, 92, 7);
+
+  g.clearRect(0, 0, HW_W, HW_H);
+  // mound: dry earth at first, then grass
+  const soil = stage === 0 ? ['#6a5a40', '#7e6c4c', '#544630'] : ['#4a5a26', '#62722e', '#38461e'];
+  for (let y = 44; y <= 50; y++) {
+    const half = Math.round(25 * Math.sqrt(Math.max(0, 1 - ((y - 47.5) / 3.6) ** 2)));
+    for (let x = C - half; x <= C + half; x++) P(y === 44 || (x + y) % 5 === 0 ? soil[1] : (x * 7 + y) % 9 === 0 ? soil[2] : soil[0], x, y);
+  }
+
+  // dark inner mass of the crown (gives the strands depth)
+  const frac = [0.42, 0.4, 0.74, 1][stage];
+  const show = (s) => stage === 0 ? s.x % 3 === 0 : stage === 1 ? s.keep < 0.55 : stage === 2 ? s.keep < 0.9 : true;
+  if (stage >= 1) for (const s of HW.strands) if (show(s)) P(HW_MASS[stage], s.x, s.top + 2, 1, Math.max(2, Math.round((s.bottom - s.top) * frac * 0.45)));
+
+  // twisted trunk with a root flare, then branches reaching into the crown
+  const bark = HW_BARK[stage];
+  for (let y = 16; y <= 46; y++) {
+    const w = y > 40 ? 4 + (y - 40) : y < 22 ? 3 : 4, xo = C + Math.round(Math.sin(y * 0.22) * 1.3) - Math.floor(w / 2);
+    P(bark[0], xo, y, w, 1);
+    P(bark[1], xo + 1, y, Math.max(1, w - 2), 1);
+    if ((y * 3) % 7 < 3) P(bark[2], xo + 1 + ((y >> 2) % 2), y, 1, 1);
+  }
+  P(bark[0], C - 10, 46, 4, 1); P(bark[0], C + 7, 46, 4, 1); P(bark[1], C - 8, 45, 3, 1); P(bark[1], C + 6, 45, 3, 1);
+  const branches = [[[C, 21], [C - 6, 15], [C - 15, 12]], [[C, 21], [C + 7, 14], [C + 17, 12]], [[C, 19], [C - 1, 10]],
+    [[C + 1, 24], [C + 11, 19], [C + 24, 17]], [[C - 1, 25], [C - 12, 20], [C - 24, 18]]];
+  for (const pts of branches) for (let k = 1; k < pts.length; k++) {
+    const [x0, y0] = pts[k - 1], [x1, y1] = pts[k], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let i = 0; i <= n; i++) {
+      const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+      P(bark[0], x, y, 2, 2); P(bark[1], x, y, 1, 1);
     }
   }
+
+  // hanging strands: sway grows with the village's life; the tips move the most
+  const tones = HW_TONES[stage], amp = (stage === 0 ? 0.3 : 0.7) + 1.5 * life;
+  for (const s of HW.strands) {
+    if (!show(s)) continue;
+    const end = s.top + Math.max(2, Math.round((s.bottom - s.top) * frac));
+    const sway = (y) => Math.round(Math.sin(t * 1.1 + s.ph + s.x * 0.18) * amp * ((y - s.top) / (s.bottom - s.top + 1)) ** 1.3);
+    for (const [y0, y1, tone] of s.segs) for (let y = y0; y < Math.min(y1, end); y++) {
+      if (stage === 0 && (y + s.x) % 5 === 0) continue; // broken, brittle twigs
+      P(tones[tone], s.x + sway(y), y);
+    }
+    // buds (village stirring), catkins (stage 2), blossoms (full bloom)
+    for (const [i, y] of s.spots.entries()) {
+      if (y >= end) continue;
+      if (stage === 0 && life >= 0.2 && i === 0) P('#9ab85e', s.x + sway(y), y);
+      else if (stage === 0 && i === 1 && s.keep < 0.4) P('#a08a5a', s.x + sway(y), y); // a last dry leaf
+      else if (stage === 2 && i === 0 && s.keep < 0.3) P('#e0e8a0', s.x + sway(y), y);
+      else if (stage === 3 && s.keep < 0.55) P(i === 2 ? '#fff0f5' : '#f4a6c0', s.x + sway(y), y);
+    }
+  }
+
+  // wildflowers on the mound (sprouts at stage 1)
+  const nFlowers = [0, 6, 12, 26][stage];
+  HW.flowers.slice(0, nFlowers).forEach((f) => {
+    P('#3e6a2e', f.x, f.y, 1, 2);
+    if (stage === 1) P('#7cb46c', f.x, f.y - 1, 1, 1);
+    else { P(HW_FLOWERS[f.c], f.x - 1, f.y - 1, 2, 1); P(HW_FLOWERS[(f.c + 1) % HW_FLOWERS.length], f.x, f.y - 2, 1, 1); }
+  });
+
+  // little lights twinkling in the canopy
+  if (stage >= 2) for (const k of HW.twinkles.slice(0, stage === 2 ? 4 : 10)) {
+    const a = Math.sin(t * 2 + k.ph);
+    if (a > 0.3) { g.globalAlpha = a; P('#fff6c0', k.x, k.y); g.globalAlpha = 1; }
+  }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(HW.cv, cx - C * 2, base - HW_BASE * 2, HW_W * 2, HW_H * 2);
 }
 
 export function drawStall(ctx, o, open, t) {

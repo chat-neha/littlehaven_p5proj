@@ -1,6 +1,8 @@
 {
-  "_readme": "Optional recorded sounds. List files in this folder (e.g. \"meow-1.ogg\"). Only use recordings you own or that are CC0/licensed for this project. Empty list = synthesized sounds.",
-  "meow": [
-    "meow-1.mp3"
-  ]
+  "_readme": "Optional recorded sounds, by sound name. List files in this folder (e.g. \"meow-1.ogg\"). Only use recordings you own or that are CC0/licensed for this project. A missing or empty list = synthesized sound.",
+  "meow": ["meow-1.mp3"],
+  "chop": ["chop-1.mp3"],
+  "mine": ["mine-1.mp3"],
+  "pluck": ["pluck-1.mp3"],
+  "water": ["water-1.mp3"]
 }

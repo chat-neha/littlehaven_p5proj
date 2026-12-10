@@ -1,5 +1,6 @@
 // In-engine, skippable pixel-art cinematic: still frames with pans, fades and captions.
 import { blob } from './render.js';
+import { sceneCity, sceneTravel, sceneArrival } from './intro-art.js';
 
 const W = 640, H = 480;
 export const LETTER = 'My dear little one, Willowmere has forgotten how to bloom. I have left you my cottage and garden. ' +
@@ -7,31 +8,6 @@ export const LETTER = 'My dear little one, Willowmere has forgotten how to bloom
 
 function rect(ctx, c, x, y, w, h) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 function big(ctx, sprite, x, y, s) { ctx.drawImage(sprite, Math.round(x), Math.round(y), sprite.width * s, sprite.height * s); }
-
-function sceneCity(ctx, t, chars) {
-  rect(ctx, '#2a2a44', 0, 0, W, H);
-  // window with skyline
-  rect(ctx, '#1a1a2a', 60, 50, 260, 200); rect(ctx, '#20305a', 66, 56, 248, 188);
-  const pan = t * 6;
-  for (let i = 0; i < 14; i++) {
-    const bx = 66 + ((i * 37 - pan) % 300 + 300) % 300 - 20, bh = 60 + (i * 53) % 110;
-    rect(ctx, '#14182a', bx, 244 - bh, 30, bh);
-    for (let wy = 244 - bh + 6; wy < 238; wy += 10) for (let wx = 4; wx < 26; wx += 8)
-      if ((i * 7 + wx + wy) % 5 < 2) rect(ctx, '#e8c860', bx + wx, wy, 3, 4);
-  }
-  rect(ctx, '#3a2a20', 60, 146, 260, 6); rect(ctx, '#3a2a20', 186, 50, 6, 200);
-  for (let i = 0; i < 40; i++) rect(ctx, 'rgba(160,180,220,0.35)', 70 + (i * 61 + t * 40) % 240, 60 + (i * 37 + t * 120) % 180, 1, 4); // rain
-  // floor & desk
-  rect(ctx, '#3a3048', 0, 330, W, 150);
-  rect(ctx, '#6a4a32', 340, 260, 220, 14); rect(ctx, '#5a3a24', 350, 274, 10, 70); rect(ctx, '#5a3a24', 540, 274, 10, 70);
-  rect(ctx, '#2b2b33', 440, 226, 60, 34); rect(ctx, '#7ab0d8', 444, 230, 52, 26); // laptop
-  // lamp glow
-  const g = ctx.createRadialGradient(380, 240, 4, 380, 240, 120);
-  g.addColorStop(0, 'rgba(255,210,120,0.35)'); g.addColorStop(1, 'rgba(255,210,120,0)');
-  ctx.fillStyle = g; ctx.fillRect(260, 120, 240, 240);
-  rect(ctx, '#2b1d14', 370, 222, 4, 38); rect(ctx, '#e8b860', 360, 212, 24, 12);
-  big(ctx, chars.player.up[0], 420, 234, 5);
-}
 
 function sceneLetter(ctx, t) {
   rect(ctx, '#3a3048', 0, 0, W, H);
@@ -101,60 +77,6 @@ function writeLetter(ctx, y, t) {
     ctx.font = ln.sign ? `italic 19px ${HAND}` : `15px ${HAND}`;
     ctx.fillText(shown, ln.x, y + 36 + i * 22);
   });
-}
-
-function sceneTravel(ctx, t) {
-  rect(ctx, '#f0c890', 0, 0, W, H);
-  const sky = ctx.createLinearGradient(0, 0, 0, 280);
-  sky.addColorStop(0, '#f6b07a'); sky.addColorStop(1, '#fde0b0');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 280);
-  blob(ctx, 500, 120, 30, '#fff0c8');
-  const layer = (speed, color, base, amp, period) => {
-    ctx.fillStyle = color;
-    const off = (t * speed) % period;
-    for (let x = 0; x < W; x += 2) ctx.fillRect(x, base - Math.round(Math.sin((x + off) / period * Math.PI * 2) * amp + amp), 2, H);
-  };
-  layer(10, '#a8b878', 250, 26, 260);
-  layer(30, '#7fa05a', 300, 18, 180);
-  layer(80, '#5d8f42', 350, 10, 120);
-  for (let i = 0; i < 8; i++) { const tx = ((i * 120 - t * 80) % 760 + 760) % 760 - 60; blob(ctx, tx, 330, 14, '#3f6e2e'); rect(ctx, '#5a3820', tx - 2, 338, 4, 16); }
-  rect(ctx, '#6a5a4a', 0, 382, W, 6);
-  // train
-  const tx = 120 + Math.sin(t * 0.6) * 10;
-  for (let c = 0; c < 3; c++) {
-    const cx = tx + c * 120;
-    rect(ctx, '#2b1d14', cx - 2, 318, 112, 62); rect(ctx, c === 0 ? '#c84a3a' : '#3f7a6a', cx, 320, 108, 58);
-    for (let wdw = 0; wdw < 4; wdw++) rect(ctx, '#ffe8a8', cx + 8 + wdw * 25, 330, 16, 14);
-    rect(ctx, '#2b1d14', cx + 14, 376, 14, 10); rect(ctx, '#2b1d14', cx + 80, 376, 14, 10);
-  }
-  for (let i = 0; i < 5; i++) blob(ctx, tx + 330 + i * 18 + ((t * 30) % 18), 300 - i * 12, 6 + i * 2, 'rgba(255,255,255,0.6)');
-}
-
-function sceneArrival(ctx, t, chars) {
-  rect(ctx, '#a8a89a', 0, 0, W, H);
-  const sky = ctx.createLinearGradient(0, 0, 0, 260);
-  sky.addColorStop(0, '#b0b4b8'); sky.addColorStop(1, '#d8d0c0');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 260);
-  rect(ctx, '#8a9a6a', 0, 260, W, 220);
-  const pan = Math.min(60, t * 12);
-  // grey village silhouettes
-  for (let i = 0; i < 5; i++) {
-    const bx = 60 + i * 120 - pan;
-    rect(ctx, '#7a7468', bx, 190, 80, 70);
-    for (let r = 0; r < 30; r++) rect(ctx, '#6a6058', bx - 6 + r, 190 - r, 92 - r * 2, 1);
-    rect(ctx, '#4a4440', bx + 30, 226, 18, 34);
-  }
-  // withered heartwood
-  const hx = 330 - pan;
-  rect(ctx, '#5a5048', hx - 10, 120, 20, 140);
-  for (let i = 0; i < 18; i++) { rect(ctx, '#5a5048', hx - i * 3, 120 - i * 2, 3, 3); rect(ctx, '#5a5048', hx + i * 3, 124 - i * 2, 3, 3); rect(ctx, '#5a5048', hx, 120 - i * 3, 3, 3); }
-  // path + sign
-  ctx.fillStyle = '#c8b088';
-  for (let y = 300; y < H; y++) { const w = 40 + (y - 300) * 1.6; ctx.fillRect(320 - w / 2, y, w, 1); }
-  rect(ctx, '#5a3820', 150, 300, 6, 70); rect(ctx, '#2b1d14', 104, 282, 98, 30); rect(ctx, '#b8864e', 106, 284, 94, 26);
-  ctx.fillStyle = '#5a3820'; for (let i = 0; i < 9; i++) ctx.fillRect(114 + i * 9, 293, 6, 8);
-  const walk = Math.min(1, t / 4);
-  big(ctx, chars.player.up[Math.floor(t * 6) % 3], 300, 440 - walk * 90, 4);
 }
 
 export const INTRO_SCENES = [
