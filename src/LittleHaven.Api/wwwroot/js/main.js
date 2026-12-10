@@ -494,10 +494,10 @@ function renderHud() {
 function toggleQuest() { G.questExpanded = !G.questExpanded; renderHud(); }
 $('#quest').addEventListener('click', toggleQuest);
 
-// The in-view HUD (coins, buttons, prompt) and the side column are shown together.
+// Only the in-view HUD (coins, buttons, prompt) is hidden on the home screen and during the intro;
+// the side column always stays on screen (showing the loaded save's satchel) so the 16:9 layout never has a blank strip.
 function showHud(on) {
   $('#hud').classList.toggle('hidden', !on);
-  $('#side-hud').classList.toggle('hidden', !on);
 }
 
 $('#inventory').addEventListener('click', (ev) => {
