@@ -928,9 +928,10 @@ function drawWorld() {
       if (!stoneAvailable(n) && near(o)) R.drawBubble(wc, o.x, o.y - 20, R.fmtTime((Date.parse(n.availableAt) - serverNow()) / 1000));
     }
   }
-  // guide arrow bobbing over the Heartwood until it is touched
-  if (heartwoodLocked() && G.mode === 'play' && G.target?.id !== 'heartwood') {
-    const ax = 320, ay = 222 + Math.round(Math.sin(t * 4) * 3);
+  // yellow guide arrow over whatever the current task needs next (hidden once the player is in range of it)
+  const gt = guideTarget();
+  if (gt && G.target?.id !== gt.id) {
+    const ax = Math.round(gt.x), ay = Math.round(gt.top) + Math.round(Math.sin(t * 4) * 3);
     wc.fillStyle = '#2b1d14'; wc.fillRect(ax - 6, ay - 1, 13, 5); wc.fillRect(ax - 4, ay + 4, 9, 2); wc.fillRect(ax - 2, ay + 6, 5, 2); wc.fillRect(ax - 1, ay + 8, 3, 1);
     wc.fillStyle = '#ffd77a'; wc.fillRect(ax - 5, ay, 11, 3); wc.fillRect(ax - 3, ay + 3, 7, 2); wc.fillRect(ax - 1, ay + 5, 3, 2);
     wc.fillStyle = '#fff1b8'; wc.fillRect(ax - 4, ay, 4, 1);
@@ -942,6 +943,64 @@ function drawWorld() {
     wc.fillStyle = '#2b1d14'; wc.fillRect(tg.x - 3, top + bob - 1, 7, 3); wc.fillRect(tg.x - 2, top + bob + 2, 5, 1); wc.fillRect(tg.x - 1, top + bob + 3, 3, 1);
     wc.fillStyle = '#ffd77a'; wc.fillRect(tg.x - 2, top + bob, 5, 2); wc.fillRect(tg.x - 1, top + bob + 2, 3, 1);
   }
+}
+
+// ---------------- task guide ----------------
+// Where the yellow guide arrow points for the current task step: { id, x, top } (top = arrow tip height) or null.
+// Mirrors the server's HintCatalog: the first unfinished step of the active quest decides the target, and when a step
+// needs something the player lacks (a seed, produce, wood...) it points at where to get it instead.
+const RESTORE = { restore_bakery: 'bakery', restore_museum: 'museum', restore_flower_shop: 'flower_shop' };
+function arrowTop(o) {
+  switch (o.type) {
+    case 'heartwood': return 222;
+    case 'tree': return o.y - 42;
+    case 'plot': case 'stone': return o.y - 24;
+    case 'flower': return o.y - 26;
+    case 'cat': return o.y - 28;
+    default: return (o.bounds ? o.bounds.y : o.y) - 14; // buildings, shop, dairy
+  }
+}
+function guideTarget() {
+  const s = G.state;
+  if (!s || G.mode !== 'play' || G.modal || dialogueOpen() || s.mode === 'completed') return null;
+  const at = (o) => o && { id: o.id, x: o.x, top: arrowTop(o) };
+  if (heartwoodLocked()) return at(G.objById.heartwood);
+  const P = G.player, objs = G.world.objects, inv = s.inventory, shop = G.objById.shop;
+  const nearest = (type, rows, ok) => objs.filter(o => o.type === type && ok(rows.find(r => r.id === o.id)))
+    .reduce((b, o) => (!b || dist(P, o) < dist(P, b) ? o : b), null);
+  const plot = (...sts) => { for (const st of sts) { const o = nearest('plot', s.plots, p => liveStatus(p) === st); if (o) return o; } return null; };
+  const tree = (...sts) => { for (const st of sts) { const o = nearest('tree', s.trees, p => liveStatus(p) === st); if (o) return o; } return null; };
+  const flower = (...sts) => { for (const st of sts) { const o = nearest('flower', s.flowers, p => liveStatus(p) === st); if (o) return o; } return null; };
+  const stone = () => nearest('stone', s.stones, n => stoneAvailable(n));
+  const produce = inv.carrot + inv.strawberry;
+  // where to get things
+  const getProduce = () => plot('mature', 'planted', 'empty', 'growing');
+  const getWood = () => tree('mature', 'planted') || (inv.treeSeed > 0 ? tree('empty') : null) || tree('growing');
+  const getFlowers = () => flower('mature', 'planted') || (inv.flowerSeed > 0 ? flower('empty') : null) || flower('growing');
+  const sellOrGrow = () => (produce > 0 ? shop : getProduce());
+
+  const step = s.activeQuest?.steps?.find(x => !x.done)?.id;
+  let o = null;
+  if (s.activeQuestId === 'learn_the_land') {
+    o = { plant: () => plot('empty'), water: () => plot('planted'), chop: () => tree('mature'), mine: stone,
+      replant: () => tree('planted') || (inv.treeSeed > 0 ? tree('empty') : tree('mature')),
+      harvest: () => plot('mature', 'planted', 'growing', 'empty'), sell: sellOrGrow }[step]?.() ?? null;
+  } else if (RESTORE[s.activeQuestId]) {
+    const b = RESTORE[s.activeQuestId], cost = s.repairs[b]?.cost ?? {};
+    if (step === 'sell') o = sellOrGrow();
+    else if (step === 'talk') o = shop;
+    else if (step === 'gather') o = inv.wood < (cost.wood ?? 0) ? getWood() : inv.stone < (cost.stone ?? 0) ? stone()
+      : inv.flower < (cost.flowers ?? 0) ? getFlowers() : s.coins < (cost.coins ?? 0) ? sellOrGrow() : G.objById[b];
+    else if (step === 'repair') o = G.objById[b];
+  }
+  if (o) return at(o);
+  // side quest: befriending the stray cat (only when the main story has nothing to point at)
+  const side = s.sideQuest;
+  if (side && (side.id === 'befriend_cat' || (side.id === 'cat_care' && !catFollowing()))) {
+    if (inv.milk <= 0) return at(G.objById.dairy);
+    return { id: 'cat', x: G.cat.x, top: G.cat.y - 28 };
+  }
+  return null;
 }
 
 function drawChar(c, set, facing, frame, x, y) {
