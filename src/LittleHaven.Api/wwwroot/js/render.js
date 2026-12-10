@@ -2,6 +2,8 @@
 import { ICONS, drawText, textWidth } from './sprites.js';
 import { paintForestGround, paintForestEdge } from './forest-ground.js';
 import { paintForestScatter } from './forest-decor.js';
+import { paintDairyPen } from './dairy.js';
+export { drawCow, drawStall } from './dairy.js';
 
 export const C = {
   grass: '#7fb04f', grassDark: '#6e9e43', grassLight: '#93c25e',
@@ -105,21 +107,11 @@ export function renderTerrain(world) {
   }
   paintForestEdge(ctx, world);        // forest-ground.js: the dense tree line along the top
   paintForestScatter(ctx, world);     // forest-decor.js: flat ground details (ferns, mushrooms, moss, pebbles)
-  // cow pen beside the milk stall (matches the solid in World.cs)
-  fence(ctx, 16, 272, 96, 30);
+  paintDairyPen(ctx);                 // dairy.js: cow pen floor, fences, trough and hay (matches the solid in World.cs)
   // village entrance arch on the west street
   ctx.fillStyle = '#6a4428'; ctx.fillRect(2, 212, 3, 22); ctx.fillRect(2, 246, 3, 6);
   ctx.fillStyle = '#8a6040'; ctx.fillRect(0, 208, 10, 3);
   return c;
-}
-
-function fence(ctx, x, y, w, h) {
-  ctx.fillStyle = '#a07850';
-  ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + 4, w, 1);
-  ctx.fillRect(x, y + h - 4, w, 1);
-  ctx.fillStyle = '#6a4428';
-  for (let xx = x; xx <= x + w; xx += 10) ctx.fillRect(xx, y - 2, 2, 8);
-  ctx.fillRect(x, y, 2, h); ctx.fillRect(x + w, y, 2, h);
 }
 
 // ---------------- dynamic objects ----------------
@@ -709,34 +701,6 @@ export function drawHeartwood(ctx, o, stage, t, pulse, life = 1) {
 
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(HW.cv, cx - C * 2, base - HW_BASE * 2, HW_W * 2, HW_H * 2);
-}
-
-export function drawStall(ctx, o, open, t) {
-  const { x, y, w } = o.bounds;
-  ctx.fillStyle = 'rgba(40,30,20,0.25)'; ctx.fillRect(x + 2, y + 24, w, 3);
-  ctx.fillStyle = C.outline; ctx.fillRect(x - 1, y + 9, w + 2, 17);
-  ctx.fillStyle = '#b8864e'; ctx.fillRect(x, y + 10, w, 15);
-  ctx.fillStyle = '#9a6a3a'; for (let i = 4; i < w; i += 8) ctx.fillRect(x + i, y + 12, 1, 12);
-  ctx.fillStyle = '#d8a868'; ctx.fillRect(x, y + 10, w, 2);
-  // posts + awning
-  ctx.fillStyle = '#6a4428'; ctx.fillRect(x + 1, y - 10, 2, 20); ctx.fillRect(x + w - 3, y - 10, 2, 20);
-  for (let i = 0; i < w + 6; i++) { ctx.fillStyle = Math.floor(i / 6) % 2 ? '#f6f6f0' : '#5a8ad0'; ctx.fillRect(x - 3 + i, y - 14, 1, 6 + ((i % 6) < 3 ? 1 : 0)); }
-  if (open) for (let i = 0; i < 4; i++) ctx.drawImage(ICONS.milk, x + 8 + i * 11, y + 3);
-}
-
-export function drawCow(ctx, x, y, flip, t) {
-  x = Math.round(x); y = Math.round(y);
-  drawShadow(ctx, x + 8, y + 12, 16);
-  ctx.fillStyle = C.outline; ctx.fillRect(x, y + 1, 16, 9);
-  ctx.fillStyle = '#f6f2ea'; ctx.fillRect(x + 1, y + 2, 14, 7);
-  ctx.fillStyle = '#3a3030'; ctx.fillRect(x + 3, y + 3, 4, 3); ctx.fillRect(x + 10, y + 5, 3, 3);
-  const hx = flip ? x - 4 : x + 14;
-  ctx.fillStyle = C.outline; ctx.fillRect(hx, y, 6, 6);
-  ctx.fillStyle = '#f6f2ea'; ctx.fillRect(hx + 1, y + 1, 4, 4);
-  ctx.fillStyle = '#f0a0a0'; ctx.fillRect(hx + 1, y + 3, 4, 2);
-  ctx.fillStyle = C.outline;
-  const step = Math.floor(t * 2) % 2;
-  ctx.fillRect(x + 2, y + 10, 2, 2 + step); ctx.fillRect(x + 12, y + 10, 2, 3 - step);
 }
 
 export function drawLamp(ctx, x, y, t, lit = true) {

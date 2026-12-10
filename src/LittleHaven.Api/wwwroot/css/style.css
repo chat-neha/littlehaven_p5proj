@@ -38,14 +38,15 @@ button.primary { background: #9fd07a; box-shadow: inset -1px -1px 0 #6a9a4a, ins
   font-size: 11px; padding: 3px 7px; border-radius: 2px; white-space: nowrap; border: 1px solid #f2d38e; }
 #prompt b { color: #ffd77a; }
 
-#toasts { position: absolute; top: 32px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 3px;
-  align-items: center; pointer-events: none; width: 400px; }
+/* bottom of the screen, just right of the quest box (#quest: left 6px + 300px wide); newest toast sits at the bottom */
+#toasts { position: absolute; bottom: 6px; left: 312px; right: 6px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px;
+  align-items: flex-start; pointer-events: none; }
 .toast { background: rgba(246,234,208,0.96); border: 1px solid #3b2a1c; font-size: 10px; padding: 3px 7px; border-radius: 2px;
-  text-align: center; animation: toast-in 0.25s ease-out; max-width: 400px; }
+  text-align: left; animation: toast-in 0.25s ease-out; max-width: 100%; }
 .toast.warn { background: #f6d8c8; border-color: #8a3a2a; color: #6a2a1a; }
 .toast.quest { background: #e4f0c8; border-color: #4f7a3a; color: #2f5a1f; font-weight: bold; }
 .toast.good { background: #fff1b8; border-color: #8a6a12; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 #caption { position: absolute; left: 40px; right: 40px; bottom: 20px; font-size: 12px; line-height: 1.45; padding: 8px 12px; }
 .cap-hint { margin-top: 4px; font-size: 9px; color: #8a6a48; text-align: right; }
@@ -92,7 +93,7 @@ button.primary { background: #9fd07a; box-shadow: inset -1px -1px 0 #6a9a4a, ins
 .lvl-pips span { width: 14px; height: 6px; border: 1px solid #3b2a1c; background: #e8d6b0; }
 .lvl-pips span.on { background: #9fd07a; }
 .end-title { font-size: 34px; color: #ffd77a; text-shadow: 3px 3px 0 #3b2a1c; margin: 6px 0; text-align: center; }
-#guide { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 11px; padding: 5px 10px; white-space: nowrap;
+#guide { position: absolute; left: 50%; top: 32px; transform: translateX(-50%); font-size: 11px; padding: 5px 10px; white-space: nowrap;
   pointer-events: none; animation: guide-pulse 2.4s ease-in-out infinite; }
 #guide b { color: #6a3a1c; }
 @keyframes guide-pulse { 0%, 100% { box-shadow: inset 0 0 0 2px #d9bf8e, 0 0 0 0 rgba(255,215,122,0); } 50% { box-shadow: inset 0 0 0 2px #d9bf8e, 0 0 8px 2px rgba(255,215,122,0.75); } }

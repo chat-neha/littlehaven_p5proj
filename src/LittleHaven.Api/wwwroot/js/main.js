@@ -8,6 +8,7 @@ import { FARM_BOX, farmTarget, drawFarmField, drawCropPlot } from './farm.js';
 import { drawForestWater } from './forest-ground.js';
 import { forestDecorItems } from './forest-decor.js';
 import { updateForestLife, drawForestLife } from './forest-life.js';
+import { drawPenFront, PEN_FRONT_Y } from './dairy.js';
 import { Audio } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -891,7 +892,8 @@ function drawWorld() {
   LAMPS.forEach(([lx, ly], i) => add(ly, c => R.drawLamp(c, lx, ly, t, lvl > i)));
   BUSHES.forEach(([x, y], i) => add(y, c => R.drawBush(c, x, y, lvl >= 4 ? 4 : Math.max(0, lvl - (i % 3 === 1 ? 1 : 0)), t, L, i)));
   for (const [x, y, i] of G.grass) add(y, c => R.drawTallGrass(c, x, y, t, L, i));
-  for (const c0 of G.cows) add(c0.y + 12, c => R.drawCow(c, c0.x, c0.y, c0.flip, c0.vx ? t : 0));
+  G.cows.forEach((c0, i) => add(c0.y + 16, c => R.drawCow(c, c0.x, c0.y, c0.flip, t, !!c0.vx, i)));
+  add(PEN_FRONT_Y, drawPenFront); // the pen's front rail stands in front of the cows
   // villagers: visitor in the shop doorway, restored NPCs by their buildings (always in full colour)
   if (s.pendingVisitor) {
     const shop = G.objById.shop;
@@ -1195,7 +1197,7 @@ async function boot() {
   G.terrain = R.renderTerrain(G.world);
   for (const o of G.world.objects) G.objById[o.id] = o;
   initBuffers(); buildDecor();
-  G.cows = [{ x: 26, y: 276, min: 20, max: 90 }, { x: 58, y: 286, min: 20, max: 90 }, { x: 84, y: 279, min: 20, max: 90 }]
+  G.cows = [{ x: 18, y: 268, min: 18, max: 84 }, { x: 48, y: 278, min: 18, max: 84 }, { x: 80, y: 271, min: 18, max: 84 }]
     .map(c => ({ ...c, vx: 0, wait: Math.random() * 3, flip: false }));
   // Every visit starts on the home screen (Continue resumes the latest save), even if the URL names a session.
   if (location.search) history.replaceState(null, '', location.pathname);
