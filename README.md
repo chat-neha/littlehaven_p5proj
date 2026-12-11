@@ -3,63 +3,36 @@
 A village-restoration game.  
 
 Tech stack:  
-The browser (HTML Canvas + JavaScript) renders and animates.  
-ASP.NET Core (.NET 10) API is the **authoritative** owner of every rule, timer, inventory count, quest step,
+-> The browser (HTML Canvas + JavaScript) renders and animates.  
+-> ASP.NET Core (.NET 10) API is the **authoritative** owner of every rule, timer, inventory count, quest step,
 repair, score and completion flag.  
-State is persisted using SQLite.  
+-> State is persisted using SQLite.  
 
-## Controls
-
-| Input | Action |
-|---|---|
-| W A S D (arrows also work) | Move |
-| E | Interact with the nearest object/NPC (the prompt above the player says what E will do) |
-| Esc | Close dialogue / shop / journal; opens the pause menu otherwise; skips the intro |
-| Space / Enter / click | Advance dialogue and intro captions |
-| J / H / M / Q | Journal, hint, mute, expand quest checklist |
-| Mouse | Shop Sell One / Sell All, repair, buy milk, feed cat, menu buttons |
-
-## Gameplay summary
-
-1. **Intro**: a skippable five-scene pixel cinematic (city, letter arrives, reading Grandma's letter, journey, arrival).
-2. **Touch the Heartwood**: a banner and a bobbing arrow guide you to the Heartwood. Until you touch it you can only walk; every other action returns `409 HEARTWOOD_FIRST` (older saves that already have a quest are never locked). No quest shows until you press E at the Heartwood. Grandma's journal line appears first, then the quest panel. This fires only once.
-3. **Level 1, Learn the Land**: plant, water, chop a tree, mine stone, replant and water the tree seed, harvest, then sell at My Shop. The first sale after the checklist is done brings **Mia**.
-4. **Level 2, Bakery** (3 wood, 2 stone, 30 coins): Heartwood stage 1, and the stray cat unlocks.
-5. **Level 3, Museum** (5 wood, 3 stone, 60 coins): **Sam** visits on the next sale. Heartwood stage 2.
-6. **Level 4, Flower Shop** (7 wood, 4 stone, 90 coins, 6 flowers): **Rachel**. The Heartwood fully blooms, and the ending shows "Welcome Home" with outcome and score.
-7. **Free play**: the completed story session is locked, so every action returns `409 GAME_COMPLETED`. "Continue in Free Play" creates a new linked session (`mode: freeplay`, `parentSessionId`) where farming and selling continue.
-
-**Village life (presentation only):** the village starts grey and still (greys, beige, ochre, brown) while the
-forest stays lush. Each milestone (Learn the Land, Bakery, Museum, Flower Shop) slowly washes colour back in and
-adds movement and sound: swaying trees and grass, drifting leaves, wandering cows, lamps lighting one by one,
-bushes and flower beds regrowing, butterflies and birds, and crickets, birdsong and a distant dove over soft
-generative piano music. It is derived client-side from server state, so it changes no rules.
-
-**Optional recorded sounds:** the cat's meow is synthesized (several random variants, randomly pitched). To use real
-recordings instead, put audio files in `wwwroot/sounds/` and list them in `sounds.json` (`"meow": ["meow-1.ogg", ...]`).
-Only use recordings you own or that are licensed for this project (e.g. CC0); do not copy sounds from other games.
-
-**Cat and dairy:** after the bakery repair, buy milk at the Dairy Farm (south, 10 coins) and feed the stray cat 3 times. It then follows you. Each feed keeps it content for 10 minutes. When it gets hungry it waits where it is and never leaves or loses friendship.
-
-Timers (seconds, configurable under `Game` in `appsettings.json`): carrot 120, strawberry 300, sapling 120,
-flower 120, stone cooldown 30. Prices: carrot 15, strawberry 40, milk 10.
-
-## Run locally
-
+## Run locally:
+From root directory, run:
 ```bash
 dotnet build
 dotnet run --project src/LittleHaven.Api --urls http://localhost:5123
-# open http://localhost:5123
 ```
 
-For a fast demo, override timers with environment variables and use a throwaway data directory. `Game__*` and
-`Storage__DataDirectory` map onto `appsettings.json`:
-
+## Run using Podman:
+From root directory, run:
 ```bash
-Storage__DataDirectory=/tmp/lh-demo Game__CarrotGrowSeconds=5 Game__StrawberryGrowSeconds=5 \
-Game__SaplingGrowSeconds=5 Game__FlowerGrowSeconds=5 Game__StoneCooldownSeconds=2 \
-dotnet run --project src/LittleHaven.Api --no-launch-profile --urls http://localhost:5199
+dotnet publish src/LittleHaven.Api -c Release -o publish
+podman build --pull=never -t localhost/little-haven:dev -f Containerfile .
+podman volume create little-haven-data
+podman run -d --name little-haven -p 127.0.0.1:5124:8080 -v little-haven-data:/data localhost/little-haven:dev
+curl http://localhost:5124/healthz
 ```
+
+Directory structure:
+
+## Gameplay summary:  
+Part 1: Cinematic intro.  
+Part 2: Playable game  
+4 levels.  
+Every level comprises some tasks which revives the village gradually (reflected visually).  
+Part 3: Free play  
 
 ## Tests
 
