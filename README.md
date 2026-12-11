@@ -1,15 +1,12 @@
 # Little Haven: The Last Bloom
 
-A cozy top-down pixel-art village-restoration game. The browser (HTML Canvas + JavaScript) renders and animates;
-an ASP.NET Core (.NET 10) API is the **authoritative** owner of every rule, timer, inventory count, quest step,
-repair, score and completion flag. State is persisted server-side, so a reload or server restart resumes the same
-session.
+A village-restoration game.  
 
-> **Integration status (requirements §13.2).** Little Haven is a separate game artefact. Its farming/restoration
-> action contract (`MOVE, PLANT, WATER, CHOP, REPLANT, MINE, HARVEST, SELL, TALK, REPAIR, BUY_MILK, FEED_CAT` +
-> hints) is **not** proven compatible with the supplied Week 5 treasure-hunt harness. Storage sits behind
-> `ISessionStore` (a SQLite store by default) so a facilitator-approved adapter over the supplied
-> storage can be swapped in without touching game rules. Do not claim P5 integration until that adapter exists.
+Tech stack:  
+The browser (HTML Canvas + JavaScript) renders and animates.  
+ASP.NET Core (.NET 10) API is the **authoritative** owner of every rule, timer, inventory count, quest step,
+repair, score and completion flag.  
+State is persisted using SQLite.  
 
 ## Controls
 
