@@ -65,34 +65,8 @@ replay protection, concurrent sells, unknown sessions, restart persistence, v1-t
 | `POST /api/sessions/{id}/freeplay` | From a completed session, create a linked free-play session → 201 |
 | `POST /api/sessions/{id}/hint[?mode=success\|validation\|timeout]` | Read-only hint with fallback |
 
-Action body: `{ "actionId": "unique-id", "type": "PLANT", "targetId": "plot-1", "cropType": "carrot", "x": 272, "y": 180 }`.
-Optional `x`/`y`/`facing` is applied as a validated move before the action. Other fields: `item`, `quantity`, `all` (SELL).
-Targets: `plot-1..6`, `tree-1..5`, `stone-1..3`, `flower-1..6`, `shop`, `heartwood`, `house`, `bakery`, `museum`,
-`flower_shop`, `dairy`, `cat`, `npc:mia|sam|rachel`.
-
-```bash
-S=$(curl -s -X POST localhost:5123/api/sessions | sed -E 's/.*"sessionId":"([a-f0-9]{32})".*/\1/')
-curl -s -X POST localhost:5123/api/sessions/$S/actions -H 'content-type: application/json' \
-  -d '{"actionId":"a1","type":"INTRO_COMPLETE"}'
-# rejected example: selling from the village entrance, nowhere near My Shop
-curl -s -i -X POST localhost:5123/api/sessions/$S/actions -H 'content-type: application/json' \
-  -d '{"actionId":"a2","type":"SELL","item":"carrot"}'
-#  -> 422 {"error":{"code":"OUT_OF_RANGE","message":"Walk closer first (My Shop).","requestId":"req-…","traceId":"…"}}
-#     (at the shop with no carrots it is 422 INSUFFICIENT_STOCK)
-curl -s localhost:5123/api/sessions/$S   # independent GET: unchanged
-```
-
-Error shape: `{"error":{"code","message","requestId","traceId","details"}}`, with the same id in the `X-Request-ID`
-response header. Status codes: 400 `MALFORMED_REQUEST` / `UNKNOWN_ACTION` / `INVALID_ARGUMENT` / `INVALID_SESSION_ID`;
-404 `SESSION_NOT_FOUND`; 409 `GAME_COMPLETED` / `DUPLICATE_ACTION` / `ALREADY_REPAIRED` / `INTRO_REQUIRED`;
-422 `OUT_OF_BOUNDS` / `BLOCKED_MOVE` / `MOVE_TOO_FAR` / `OUT_OF_RANGE` / `INVALID_TARGET` / `NOT_READY` /
-`INSUFFICIENT_STOCK` / `INSUFFICIENT_RESOURCES` / `REPAIR_LOCKED` / `NO_SEEDS` / `NO_MILK` / `LOCKED` / ….
-
 ## Hints
-
-`Hints:Mode` (default `success`) or the `?mode=` query selects the simulated provider. `validation` returns an invalid
-payload and `timeout` never answers within `Hints:TimeoutMs` (800 ms). In both cases the service serves a local fallback
-(`source: "fallback"`, `fallbackReason`). Hints only read state and never save.
+Feature has been implemented. Shows up as a pop-up at the bottom of screen. Hints only read state and never save.  
 
 ## Storage, migrations, new game vs reset
 
@@ -108,23 +82,3 @@ payload and `timeout` never answers within `Hints:TimeoutMs` (800 ms). In both c
 * Rejections log `Action rejected: request_id=… session_id=… error_code=…` and add an `action.rejected` span event. Hint fallbacks log `Hint fallback used`.
 * Set `OTEL_EXPORTER_OTLP_ENDPOINT` to export traces and logs to the supplied collector. Without it, logs go to stdout as JSON only.
 * In the browser console, rejected actions print `Rejected <TYPE>: <CODE> (requestId …)` for correlation.
-
-## Container (Podman)
-
-```bash
-dotnet publish src/LittleHaven.Api -c Release -o publish
-podman build --pull=never -t localhost/little-haven:dev -f Containerfile .
-podman volume create little-haven-data
-podman run -d --name little-haven -p 127.0.0.1:5124:8080 -v little-haven-data:/data localhost/little-haven:dev
-curl http://localhost:5124/healthz
-```
-
-The image uses the pinned `aspnet:10.0.12` digest from the supplied recipe and runs as the non-root `app` user. Saves live
-on the `little-haven-data` volume, so you can replace or restore the image (`podman rm -f little-haven` then `podman run` with an
-older tag) without losing the database.
-
-## Known limitations
-
-* Not yet wired to the supplied Week 5 storage, pipeline or GitOps harness (see the integration status above). The P5 evidence documents (`project-plan.md`, `evidence-index.md`) still need to be written from real runtime and release runs.
-* Movement is validated with a speed and slack budget (not per-frame physics). The cat follows with simple client interpolation and no pathfinding.
-* The camera is fixed: one 640×480 map scaled to the window.
