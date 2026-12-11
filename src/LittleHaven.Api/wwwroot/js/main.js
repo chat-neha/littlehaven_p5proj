@@ -361,10 +361,8 @@ function renderModal() {
         <div class="row"><kbd>W A S D</kbd><span class="grow">Move (arrow keys also work)</span></div>
         <div class="row"><kbd>E</kbd><span class="grow">Interact with what's in front of you</span></div>
         <div class="row"><kbd>Esc</kbd><span class="grow">Close panels / this menu</span></div>
-        <div class="row"><kbd>J</kbd> Journal &nbsp; <kbd>H</kbd> Hint &nbsp; <kbd>M</kbd> Mute</div>
         <p class="note">Your progress is saved automatically.</p>
-        <div class="actions"><button data-act="mute">${audio.muted ? 'Unmute' : 'Mute'} sound</button><button data-act="hint">Get a hint</button>
-        <button data-act="home">Home screen</button><button data-act="newgame">New Game</button><button class="primary" data-act="close">Resume</button></div>`;
+        <div class="actions"><button data-act="home">Home screen</button><button data-act="newgame">New Game</button><button class="primary" data-act="close">Resume</button></div>`;
       break;
     case 'confirm-new':
       h = `<h3>Start a new game?</h3><p>A brand new session will be created. Your current save is kept on the server and can be resumed with its link.</p>
@@ -419,8 +417,6 @@ $('#modal-box').addEventListener('click', async (ev) => {
     case 'buymilk': await act({ type: 'BUY_MILK', targetId: 'dairy' }, { sfx: 'coin' }); break;
     case 'feed': { const res = await act({ type: 'FEED_CAT', targetId: 'cat' }); if (res) closeModal(); break; }
     case 'pet': { const res = await act({ type: 'TALK', targetId: 'cat' }); if (res) closeModal(); break; }
-    case 'mute': toggleMute(); renderModal(); break;
-    case 'hint': closeModal(); hint(); break;
     case 'newgame': openModal('confirm-new'); break;
     case 'home': G.modal = null; $('#modal').classList.add('hidden'); showTitle(); break;
     case 'confirmnew': G.modal = null; $('#modal').classList.add('hidden'); await newGame(); break;
@@ -494,10 +490,11 @@ function renderHud() {
 function toggleQuest() { G.questExpanded = !G.questExpanded; renderHud(); }
 $('#quest').addEventListener('click', toggleQuest);
 
-// Only the in-view HUD (coins, buttons, prompt) is hidden on the home screen and during the intro;
-// the side column always stays on screen (showing the loaded save's satchel) so the 16:9 layout never has a blank strip.
+// Only the in-view HUD (coins, buttons, prompt) is hidden on the home screen and during the intro.
+// The side column stays on the home screen (showing the loaded save's satchel); startIntro() hides it via #stage.intro.
 function showHud(on) {
   $('#hud').classList.toggle('hidden', !on);
+  if (on) $('#stage').classList.remove('intro');
 }
 
 $('#inventory').addEventListener('click', (ev) => {
@@ -1128,11 +1125,38 @@ function frame(now) {
 }
 
 // ---------------- flow ----------------
+// One tip per visit to the home screen, cycling through the list (remembered across reloads, so it never repeats back-to-back).
+const TITLE_TIPS = [
+  'Move with <b>W A S D</b> or the arrow keys, and press <b>E</b> to interact with whatever is in front of you.',
+  'Stuck? Press <b>H</b> for a hint about what to do next.',
+  'Press <b>J</b> to open your journal and re-read everything the villagers have told you.',
+  'Press <b>Q</b> or click the quest panel to see every step of your current objective.',
+  'Strawberries sell for more than carrots at My Shop - but they take longer to grow.',
+  'Seeds, saplings and crops will not start growing until you water them.',
+  'Chop forest trees for wood, then replant the spot with a tree seed so it grows back.',
+  'Mine the grey stones in the forest for stone - they regrow after a short wait.',
+  'Click any item in your Satchel to see what it is used for.',
+  'Customers sometimes visit My Shop after you sell produce - look for the <b>!</b> in the doorway.',
+  'The stray cat near the bakery loves milk from the Dairy Farm. Feed it to win its trust.',
+  'Every building you repair brings a little more colour and life back to Willowmere.',
+  'Each repair stirs a new memory in the Heartwood - read them all again in your journal.',
+  'Your progress is saved automatically. Press <b>Esc</b> any time to pause.',
+  'Press <b>M</b> to mute or unmute the sound.',
+];
+function showTitleTip() {
+  let i;
+  try { i = (Number(localStorage.getItem('lh-tip')) + 1) % TITLE_TIPS.length || 0; localStorage.setItem('lh-tip', String(i)); }
+  catch { i = Math.floor(Math.random() * TITLE_TIPS.length); }
+  $('#title-tip').innerHTML = `&#10022; <b>Tip:</b> ${TITLE_TIPS[i]}`;
+}
+
 async function showTitle() {
   G.mode = 'title';
   $('#guide').classList.add('hidden');
   G.keys.clear(); G.dialogQueue = []; G.afterDialogue = []; $('#dialogue').classList.add('hidden'); $('#prompt').classList.add('hidden'); G.promptText = '';
   showHud(false);
+  $('#stage').classList.remove('intro');
+  showTitleTip();
   $('#title').classList.remove('hidden');
   const btns = $('#title-buttons');
   btns.innerHTML = '<p class="title-sub">Connecting to Willowmere...</p>';
@@ -1140,8 +1164,7 @@ async function showTitle() {
   try { latest = await api.latest(); } catch (e) { if (!(e instanceof ApiError)) { btns.innerHTML = '<p class="title-sub">Cannot reach the game server.</p>'; return; } }
   if (latest) {
     if (!G.state) applyState(latest, true);
-    const where = latest.activeQuest?.title ?? (latest.introComplete ? 'Exploring Willowmere' : 'Just arrived');
-    btns.innerHTML = `<button class="primary" id="t-continue">Continue</button><p class="title-sub">${esc(where)} &middot; ${latest.coins} coins</p><button id="t-new">New Game</button>`;
+    btns.innerHTML = '<button class="primary" id="t-continue">Continue</button><button id="t-new">New Game</button>';
     $('#t-continue').onclick = () => { audio.ensure(); enterSession(latest); };
   } else {
     btns.innerHTML = '<button class="primary" id="t-new">New Game</button>';
@@ -1170,6 +1193,7 @@ function startIntro() {
   // which are not refreshed during the intro and would otherwise stay on screen under the captions.
   $('#guide').classList.add('hidden'); $('#prompt').classList.add('hidden'); G.promptText = '';
   showHud(false);
+  $('#stage').classList.add('intro');
   $('#btn-skip').classList.remove('hidden');
   G.cinematic = new Cinematic(ctx, G.chars, $('#caption'), async () => {
     $('#btn-skip').classList.add('hidden');
