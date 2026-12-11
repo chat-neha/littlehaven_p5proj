@@ -2,6 +2,10 @@
 
 A village-restoration game.  
 
+<img width="1684" height="939" alt="image" src="https://github.com/user-attachments/assets/e27e8cb0-c4aa-46b6-86e3-85644566c055" />
+
+<img width="1696" height="958" alt="image" src="https://github.com/user-attachments/assets/57a0d67f-81d8-48b6-ae40-8cf502a96921" />
+
 Tech stack:  
 -> The browser (HTML Canvas + JavaScript) renders and animates.  
 -> ASP.NET Core (.NET 10) API is the **authoritative** owner of every rule, timer, inventory count, quest step,
@@ -24,8 +28,6 @@ podman volume create little-haven-data
 podman run -d --name little-haven -p 127.0.0.1:5124:8080 -v little-haven-data:/data localhost/little-haven:dev
 curl http://localhost:5124/healthz
 ```
-
-Directory structure:
 
 ## Gameplay summary:  
 Part 1: Cinematic intro.  
