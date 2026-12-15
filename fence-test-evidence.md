@@ -20,21 +20,8 @@
 5. From the forest path, a move through the north fence, (300, 140) → (300, 160) → expect `422 BLOCKED_MOVE`.
 6. The player walks in through the open west side and plants on `plot-1` → `200 OK`.
 
-## How the before/after runs were made
 
-The test was added in the same commit as the fix. For the "before" run, the fix commit's test files were placed on top of the **unchanged code from the parent commit**:
-
-```bash
-git worktree add --detach ../lh-before 36baf5b^          # game code before the fix (61e270d)
-git -C ../lh-before checkout 36baf5b -- \
-    tests/LittleHaven.Tests/ValidationAndPersistenceTests.cs \
-    tests/LittleHaven.Tests/TestSupport.cs                # only the test files from the fix commit
-git worktree add --detach ../lh-after 36baf5b            # the fix commit itself
-```
-
-`TestSupport.cs` is included because the fix commit also moved the scripted player's farm routes from x = 250 to x = 232, which is the open west side. That changes only test helpers, not game code.
-
-Command used for every run:
+Command used for the tests:
 
 ```bash
 dotnet test tests/LittleHaven.Tests --filter "FullyQualifiedName~FarmFencesBlockTopAndBottomButTheSidesAreOpen"
@@ -62,7 +49,7 @@ Run at 2026-12-15T16:34:54Z:
 Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1
 ```
 
-This is the bug itself. The server accepted the hop over the south fence (line 48) and saved the player at (300, 212), inside the farm.
+This is the bug. The server accepted the hop over the south fence (line 48) and saved the player at (300, 212), inside the farm.
 
 ## After: passes on `36baf5b` (fix commit)
 
@@ -72,19 +59,6 @@ Run at 2026-12-15T16:36:36Z:
 Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1
 ```
 
-## Still passing on current `main` (`f5f4b69`)
-
-The fence test alone, and the full integrated suite. These tests host the real API in memory with a temporary SQLite database.
-
-```
-dotnet test tests/LittleHaven.Tests --filter "FullyQualifiedName~FarmFencesBlockTopAndBottomButTheSidesAreOpen"
-Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1
-
-dotnet test
-Passed!  - Failed:     0, Passed:    28, Skipped:     0, Total:    28
-```
-
-Run at 2026-12-15T16:37:26Z.
 
 ## What the fix changed (`36baf5b`)
 
