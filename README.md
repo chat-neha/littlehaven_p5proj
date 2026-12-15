@@ -56,12 +56,12 @@ Part 3: Free play
 dotnet test
 ```
 
-There are 27 xUnit tests. They host the real API in memory (`WebApplicationFactory`) with a manual clock and a temp
+There are 28 xUnit tests. They host the real API in memory (`WebApplicationFactory`) with a manual clock and a temp
 SQLite database, and drive it over HTTP with a scripted player that walks real corridors. They cover the quest gate,
 intro gate, exact 120 s / 300 s crop timers, harvest without coins, shop-only coins, forest-only seeds, stone
 cooldown, flower regrowth, the first-sale checklist, the full story with NPC order and exact repair costs, cat
 lock / 3 feeds / gentle hunger, hint success/validation/timeout without mutation, malformed and blocked moves,
-replay protection, concurrent sells, unknown sessions, restart persistence, v1-to-v2 migration, and importing legacy JSON saves into SQLite.
+replay protection, repair refusals that name the missing resources, concurrent sells, unknown sessions, restart persistence, v1-to-v2 migration, and importing legacy JSON saves into SQLite.
 
 ## Flow diagram
 

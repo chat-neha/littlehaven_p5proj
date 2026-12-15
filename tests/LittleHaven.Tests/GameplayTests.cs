@@ -219,6 +219,24 @@ public sealed class GameplayTests : IDisposable
     }
 
     [Fact]
+    public async Task RepairRefusalTellsThePlayerExactlyWhatIsStillMissing()
+    {
+        // After Level 1 the player holds 2 wood, 1 stone, 15 coins; the bakery costs 3 wood, 2 stone, 30 coins.
+        var p = await CompleteLevelOne(http, host.Clock);
+        (await p.At("shop", new { type = "TALK", targetId = "npc:mia" })).Ok();
+        await p.Go("bakery");
+        var before = await p.Snapshot();
+
+        var refused = (await p.Act(new { type = "REPAIR", targetId = "bakery" }))
+            .Rejected(HttpStatusCode.UnprocessableEntity, "INSUFFICIENT_RESOURCES");
+
+        // The toast the player sees is error.message: it must name the shortfall, not just repeat the full cost.
+        var message = refused.Body!["error"]!["message"]!.GetValue<string>();
+        Assert.Contains("Still missing: 1 wood, 1 stone, 15 coins", message);
+        Assert.Equal(before, await p.Snapshot()); // nothing consumed
+    }
+
+    [Fact]
     public async Task FullStoryReachesCompletionWithNpcsInOrderAndExactRepairCosts()
     {
         var clock = host.Clock;
@@ -274,7 +292,8 @@ public sealed class GameplayTests : IDisposable
             (await p.At(f, new { type = "HARVEST", targetId = f })).Ok();
         await p.Go("flower_shop");
         var snap = await p.Snapshot();
-        (await p.Act(new { type = "REPAIR", targetId = "flower_shop" })).Rejected(HttpStatusCode.UnprocessableEntity, "INSUFFICIENT_RESOURCES");
+        var short2 = (await p.Act(new { type = "REPAIR", targetId = "flower_shop" })).Rejected(HttpStatusCode.UnprocessableEntity, "INSUFFICIENT_RESOURCES");
+        Assert.EndsWith("Still missing: 2 flowers.", short2.Body!["error"]!["message"]!.GetValue<string>()); // only the shortfall
         Assert.Equal(snap, await p.Snapshot()); // 4 of 6 flowers: nothing consumed
         foreach (var f in new[] { "flower-5", "flower-6" })
         {

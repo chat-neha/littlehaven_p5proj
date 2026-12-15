@@ -496,7 +496,7 @@ public sealed partial class GameEngine(IOptions<GameConfig> options)
             throw GameRuleException.Invalid("REPAIR_LOCKED", block);
         var cost = Config.CostFor(building);
         if (!HasResources(s, cost))
-            throw GameRuleException.Invalid("INSUFFICIENT_RESOURCES", $"You need {CostText(cost)}.", new
+            throw GameRuleException.Invalid("INSUFFICIENT_RESOURCES", $"You need {CostText(cost)}. Still missing: {MissingText(s, cost)}.", new
             {
                 required = cost,
                 have = new { wood = s.Inventory.Wood, stone = s.Inventory.Stone, coins = s.Coins, flowers = s.Inventory.Flower }
@@ -585,6 +585,13 @@ public sealed partial class GameEngine(IOptions<GameConfig> options)
 
     public static string CostText(RepairCost c) =>
         $"{c.Wood} wood, {c.Stone} stone, {c.Coins} coins" + (c.Flowers > 0 ? $", {c.Flowers} flowers" : "");
+
+    /// <summary>Only the resources the player is still short of, e.g. "1 wood, 15 coins".</summary>
+    private static string MissingText(GameSession s, RepairCost c) => string.Join(", ", new[]
+    {
+        (c.Wood - s.Inventory.Wood, "wood"), (c.Stone - s.Inventory.Stone, "stone"),
+        (c.Coins - s.Coins, "coins"), (c.Flowers - s.Inventory.Flower, "flowers"),
+    }.Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}"));
 
     private static string FormatSeconds(int seconds) => seconds >= 60
         ? $"{seconds / 60}:{seconds % 60:00}"
