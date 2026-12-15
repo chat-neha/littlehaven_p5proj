@@ -36,6 +36,20 @@ Part 2: Playable game
 Every level comprises some tasks which revives the village gradually (reflected visually).  
 Part 3: Free play  
 
+## Controls
+
+| Key | Action |
+|---|---|
+| **W A S D** / arrow keys | Move |
+| **E** | Interact with what's nearby: plant, water, chop, mine, harvest, sell, talk, repair, buy milk, feed the cat |
+| **1** / **2** | In the seed picker: carrot / strawberry |
+| **H** or the **?** button | Hint |
+| **J** | Journal |
+| **Q** | Expand or collapse the quest panel |
+| **M** or the ♪ button | Mute or unmute (remembered in `localStorage`) |
+| **Esc** | Pause menu (Home screen / New Game / Resume); in the intro it skips the cinematic |
+| **E**, **Space**, **Enter**, click | Advance dialogue, intro captions and the level-cleared window |
+
 ## Tests
 
 ```bash
@@ -65,10 +79,144 @@ replay protection, concurrent sells, unknown sessions, restart persistence, v1-t
 | `GET /api/sessions/{id}` | Authoritative state: `sessionId, playerPosition, inventory, coins, plots` (with timestamps / `readyAt`), `trees, flowers, stones, repairedBuildings, activeQuest, heartwoodStage, cat, mode, outcome, score, journal`… |
 | `POST /api/sessions/{id}/actions` | Apply one action → `{ requestId, events, state }` |
 | `POST /api/sessions/{id}/freeplay` | From a completed session, create a linked free-play session → 201 |
-| `POST /api/sessions/{id}/hint[?mode=success\|validation\|timeout]` | Read-only hint with fallback |
+| `POST /api/sessions/{id}/hint[?mode=success\|validation\|timeout]` | Read-only hint with fallback |  
+
+## API Request-Response examples
+### 4.1 Health
+
+```http
+GET /healthz
+```
+```json
+{ "status": "healthy" }
+```
+
+### 4.2 Create a session
+
+```http
+POST /api/sessions
+```
+`201 Created`, with `Location: /api/sessions/<sessionId>`. Abridged body:
+```json
+{
+  "sessionId": "2262d31fe030470ba6ca7446f6ded332",
+  "parentSessionId": null,
+  "schemaVersion": 2,
+  "mode": "story",
+  "outcome": "in_progress",
+  "introComplete": false,
+  "heartwoodVisited": false,
+  "activeQuestId": null,
+  "activeQuest": null,
+  "coins": 0,
+  "inventory": { "carrot": 0, "strawberry": 0, "wood": 0, "stone": 0, "flower": 0, "treeSeed": 0, "flowerSeed": 0, "milk": 0, "catFriendship": 0, "coins": 0 },
+  "playerPosition": { "x": 14, "y": 234, "facing": "right", "moving": false },
+  "plots": [ { "id": "plot-1", "cropType": null, "plantedAt": null, "wateredAt": null, "readyAt": null, "status": "empty", "remainingSeconds": 0 } ],
+  "repairs": { "bakery": { "cost": { "wood": 3, "stone": 2, "coins": 30, "flowers": 0 }, "repaired": false, "canRepair": false, "lockedReason": "..." } },
+  "serverTime": "2026-12-15T09:18:56.847Z",
+  "journal": []
+}
+```
+
+### 4.3 Apply an action
+
+Every action needs a unique, client-generated `actionId`. It can be 1–64 characters long, using letters, digits and `_ . : -`.
+
+```http
+POST /api/sessions/2262d31fe030470ba6ca7446f6ded332/actions
+Content-Type: application/json
+
+{ "actionId": "a-m4x1-0-k3j9qz", "type": "PLANT", "targetId": "plot-1", "cropType": "carrot", "x": 272, "y": 180 }
+```
+`200 OK`:
+```json
+{
+  "requestId": "req-25c79a00ce9c4e5a",
+  "events": [ { "kind": "toast", "text": "Planted a carrot. Water it to start it growing.", "speaker": null, "target": "plot-1", "amount": null } ],
+  "state": { "sessionId": "2262d31fe030470ba6ca7446f6ded332", "activeQuestId": "learn_the_land", "plots": [ { "id": "plot-1", "cropType": "carrot", "status": "planted" } ] }
+}
+```
+`state` is abridged here; it is the same full object returned by `GET /api/sessions/{id}`.
+
+Action types: `INTRO_COMPLETE`, `MOVE` (`x`, `y`, optional `facing`), `PLANT` (`targetId`, `cropType`), `WATER`, `CHOP`, `REPLANT`, `MINE`, `HARVEST`, `SELL` (`item`, `quantity` or `all`), `TALK`, `REPAIR`, `BUY_MILK`, `FEED_CAT`.
+
+### 4.4 Rejected action (error shape)
+
+```http
+POST /api/sessions/2262d31fe030470ba6ca7446f6ded332/actions
+{ "actionId": "a-2", "type": "MOVE", "x": 300, "y": 212 }
+```
+`422 Unprocessable Entity`:
+```json
+{
+  "error": {
+    "code": "BLOCKED_MOVE",
+    "message": "Something solid is in the way.",
+    "requestId": "req-6a8d4160655c44dd",
+    "traceId": "5250b87b83c050b49382eafe73706145",
+    "details": null
+  }
+}
+```
+
+| Status | Meaning | Example codes |
+|---|---|---|
+| 400 | Malformed request | `MALFORMED_REQUEST`, `UNKNOWN_ACTION`, `INVALID_SESSION_ID`, `INVALID_ARGUMENT` |
+| 404 | Not found | `SESSION_NOT_FOUND` |
+| 409 | Wrong game state | `INTRO_REQUIRED`, `HEARTWOOD_FIRST`, `DUPLICATE_ACTION`, `GAME_COMPLETED`, `ALREADY_REPAIRED`, `NOT_COMPLETED` |
+| 422 | Valid request, but the game rules say no | `BLOCKED_MOVE`, `OUT_OF_BOUNDS`, `MOVE_TOO_FAR`, `OUT_OF_RANGE`, `NOT_READY`, `INSUFFICIENT_RESOURCES`, `REPAIR_LOCKED`, `NO_SEEDS`, `LOCKED` |
+
+### 4.5 Hint
+
+```http
+POST /api/sessions/2262d31fe030470ba6ca7446f6ded332/hint
+```
+```json
+{
+  "hint": "The Heartwood whispers: Stand by an empty farm plot and press E to plant a carrot - it grows fastest.",
+  "source": "provider",
+  "fallbackReason": null,
+  "questId": "learn_the_land",
+  "stepId": "plant",
+  "requestId": "req-..."
+}
+```
+
+This is a POST, so it can't be opened from the address bar. To call it:
+- **PowerShell:** `Invoke-RestMethod -Method Post http://localhost:5123/api/sessions/<id>/hint`
+- **Browser console:** `await (await fetch('/api/sessions/<id>/hint', {method:'POST'})).json()`
+  
+## Errors
+
+| Status | Meaning | Example codes |
+|---|---|---|
+| 400 | Malformed request | `MALFORMED_REQUEST`, `UNKNOWN_ACTION`, `INVALID_SESSION_ID`, `INVALID_ARGUMENT` |
+| 404 | Not found | `SESSION_NOT_FOUND` |
+| 409 | Wrong game state | `INTRO_REQUIRED`, `HEARTWOOD_FIRST`, `DUPLICATE_ACTION`, `GAME_COMPLETED`, `ALREADY_REPAIRED`, `NOT_COMPLETED` |
+| 422 | Valid request, but the game rules say no | `BLOCKED_MOVE`, `OUT_OF_BOUNDS`, `MOVE_TOO_FAR`, `OUT_OF_RANGE`, `NOT_READY`, `INSUFFICIENT_RESOURCES`, `REPAIR_LOCKED`, `NO_SEEDS`, `LOCKED` |
 
 ## Hints
 Feature has been implemented. Shows up as a pop-up at the bottom of screen. Hints only read state and never save.  
+
+| Mode | What the simulated provider does | Response |
+|---|---|---|
+| `success` (default) | Returns `"The Heartwood whispers: " + <catalog text>` after about 40 ms | `source: "provider"` |
+| `validation` | Returns markup that is too long and invalid on purpose | `source: "fallback"`, `fallbackReason: "validation"` |
+| `timeout` | Never answers within the deadline | `source: "fallback"`, `fallbackReason: "timeout"` |  
+
+## Identities
+
+There are no user accounts or logins. These are the identifiers in use:
+
+| Identity | Format | Created by | Purpose |
+|---|---|---|---|
+| `sessionId` | 32 lowercase hex characters | Server (`POST /api/sessions`) | Identifies a save. Anyone who has it can play it, so treat it as a capability |
+| `parentSessionId` | Same as `sessionId` | Server (free play) | Links a free-play session to the completed story session it was copied from |
+| `actionId` | 1–64 characters: `[A-Za-z0-9_.:-]` | Client (`api.js`) | Replay protection: an accepted id sent again gives `409 DUPLICATE_ACTION` |
+| `requestId` | `req-` + 16 hex characters, or a valid incoming `X-Request-ID` (8–64 characters) | `RequestIdMiddleware` | Ties together the response, error body and log lines for one request |
+| `traceId` | W3C trace id (32 hex characters) | OpenTelemetry | Response header `X-Trace-ID`, error bodies, log scopes |
+| Service name | `little-haven` | `Telemetry.cs` | OpenTelemetry resource name |
+
 
 ## Storage, migrations, new game vs reset
 
