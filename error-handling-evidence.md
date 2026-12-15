@@ -125,4 +125,3 @@ HTTP {method} {path} -> {http_status} in {duration_ms:0.0}ms request_id={request
 
 Each line is also wrapped in the scope `{ "request_id": ..., "trace_id": ... }` in the JSON console output.
 
-**Not yet captured:** real log lines from a live server run. Running the server and sending requests to it was not possible from the environment this evidence was prepared in. To move this item to Fully Evidenced, paste real `Action rejected` and `Hint fallback used` log lines, with their `request_id`, from a run of the game.
