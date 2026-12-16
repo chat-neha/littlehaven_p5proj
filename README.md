@@ -6,6 +6,8 @@ A village-restoration game.
 
 <img width="1696" height="958" alt="image" src="https://github.com/user-attachments/assets/57a0d67f-81d8-48b6-ae40-8cf502a96921" />
 
+PPT link: https://canva.link/kjptltewehlbbi7 
+
 Tech stack:  
 -> The browser (HTML Canvas + JavaScript) renders and animates.  
 -> ASP.NET Core (.NET 10) API is the **authoritative** owner of every rule, timer, inventory count, quest step,
