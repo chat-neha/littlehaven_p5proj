@@ -228,6 +228,8 @@ There are no user accounts or logins. These are the identifiers in use:
 
 ## Observability and diagnosis
 
+* Logging has been done using the standard .NET ILogger.  
+Logging for the Azure-hosted instance is done by Azure itself, and it is integrated with Grafana for creating metrics dashboards.  
 * Every request gets a `requestId` (a well-formed incoming `X-Request-ID` is honoured). It is returned in the header and in error bodies, tagged on the trace span, and added to every JSON log line via a scope (`request_id`, `trace_id`).
 * Rejections log `Action rejected: request_id=… session_id=… error_code=…` and add an `action.rejected` span event. Hint fallbacks log `Hint fallback used`.
 * Set `OTEL_EXPORTER_OTLP_ENDPOINT` to export traces and logs to the supplied collector. Without it, logs go to stdout as JSON only.
