@@ -229,7 +229,13 @@ There are no user accounts or logins. These are the identifiers in use:
 ## Observability and diagnosis
 
 * Logging has been done using the standard .NET ILogger.  
-Logging for the Azure-hosted instance is done by Azure itself, and it is integrated with Grafana for creating metrics dashboards.  
+Logging for the Azure-hosted instance is done by Azure itself, and it is integrated with Grafana for creating metrics dashboards.
+<img width="672" height="232" alt="image" src="https://github.com/user-attachments/assets/39d50469-a910-472d-a14c-713d23f158de" />
+<img width="728" height="297" alt="image" src="https://github.com/user-attachments/assets/cce77f40-fe5f-4d2e-8902-51105e4b0faa" />
+<img width="767" height="329" alt="image" src="https://github.com/user-attachments/assets/26668180-c848-49c5-90c2-98e4c1b38c29" />
+<img width="779" height="170" alt="image" src="https://github.com/user-attachments/assets/e87bc9e8-6d93-432d-be06-f8a3e608708e" />
+<img width="793" height="300" alt="image" src="https://github.com/user-attachments/assets/6b3e4be1-27c6-4c9f-9442-6053f47e4dfd" />
+
 * Every request gets a `requestId` (a well-formed incoming `X-Request-ID` is honoured). It is returned in the header and in error bodies, tagged on the trace span, and added to every JSON log line via a scope (`request_id`, `trace_id`).
 * Rejections log `Action rejected: request_id=… session_id=… error_code=…` and add an `action.rejected` span event. Hint fallbacks log `Hint fallback used`.
 * Set `OTEL_EXPORTER_OTLP_ENDPOINT` to export traces and logs to the supplied collector. Without it, logs go to stdout as JSON only.
